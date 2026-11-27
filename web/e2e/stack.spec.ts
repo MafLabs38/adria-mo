@@ -64,7 +64,7 @@ test('@stack from a new account to a constat on the public page', async ({ page 
   }).toPass({ timeout: 30_000 });
   await page.getByRole('link', { name: /Porte du local poubelles forcée/ }).click();
   await expect(page.getByText('Serrure arrachée')).toBeVisible();
-  await expect(page.getByText(/constaté le 23 novembre 2026/)).toBeVisible();
+  await expect(page.getByText(/constaté pour la première fois le 23 novembre 2026/)).toBeVisible();
   await expectImagesLoaded(page, 'article img');
   expect(errors).toEqual([]);
 });

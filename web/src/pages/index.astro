@@ -9,17 +9,13 @@ const data = dataUrl(base, import.meta.env.PUBLIC_ADRIAMO_DATA_URL);
 ---
 
 <BaseLayout
+  section="constats"
   title="Constats de l'immeuble · Adria MO"
   description="Les défauts constatés dans les parties communes de l'immeuble, leurs photos et où en sont les travaux."
 >
   <h1 class="font-display text-3xl font-extrabold text-brand-900">Constats de l'immeuble</h1>
-  <p class="mt-2 text-base">
-    Les défauts constatés dans les parties communes, datés et illustrés par des photos, et où en sont les travaux.
+  <p class="mt-1 mb-4 text-slate-700">
+    Les défauts des parties communes, datés et photographiés, et depuis combien de temps ils durent.
   </p>
-  <section aria-labelledby="constats-title" class="mt-6">
-    <h2 id="constats-title" class="mb-3 font-display text-xl font-bold text-brand-800">
-      Constats en cours
-    </h2>
-    <PublicConstats client:load data={data} detail={`${base}constat/`} />
-  </section>
+  <PublicConstats client:load data={data} detail={`${base}constat/`} dashboard={`${base}tableau-de-bord/`} />
 </BaseLayout>

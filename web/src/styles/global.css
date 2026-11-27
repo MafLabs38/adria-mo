@@ -36,3 +36,16 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The categorical colors of charts, in this fixed order (checked for color blindness and contrast; the charts also print
+   their values, as the lighter ones are below 3:1 on white). Plain properties: charts use them through var(), which
+   Tailwind cannot see, so they are not theme tokens. */
+:root {
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+  --color-series-4: #f2a600;
+  --color-series-5: #ee7fac;
+  --color-series-6: #008a17;
+  --color-series-other: #a0a4ab;
+}
