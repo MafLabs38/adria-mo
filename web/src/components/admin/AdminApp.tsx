@@ -9,6 +9,7 @@ import ConstatList from './ConstatList';
 import DevicesPanel from './DevicesPanel';
 import InboxPage from './InboxPage';
 import LoginForm from './LoginForm';
+import MailPage from './MailPage';
 import NewConstat from './NewConstat';
 import OfflinePage from './OfflinePage';
 import PasswordForm from './PasswordForm';
@@ -61,6 +62,9 @@ function Nav({ me, onLogout }: Readonly<{ me: Me; onLogout: () => void }>) {
       <a className={link} href="#/a-classer">
         À classer
       </a>
+      <a className={link} href="#/mails">
+        Mails
+      </a>
       <a className={link} href="#/compte">
         Mon compte
       </a>
@@ -100,6 +104,9 @@ function Page({ api, me, hash, onMe, failures, onCreated }: Readonly<PageProps>)
   }
   if (hash === '#/a-classer') {
     return <InboxPage api={api} timeZone={me.timeZone} />;
+  }
+  if (hash === '#/mails') {
+    return <MailPage api={api} timeZone={me.timeZone} />;
   }
   if (hash === '#/comptes' && me.roles.includes(SUPER_ADMIN)) {
     return <UsersPanel api={api} timeZone={me.timeZone} />;
