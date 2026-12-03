@@ -235,6 +235,10 @@ export class VisioSession {
       return;
     }
     for (const peer of joined.peers) {
+      if (this.left) {
+        // Left while the calls were being placed: nobody else is called.
+        return;
+      }
       this.person(peer);
       await this.link(peer.peerId).call(local);
     }

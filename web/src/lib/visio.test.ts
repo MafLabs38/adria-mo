@@ -406,6 +406,26 @@ describe('VisioSession', () => {
     expect(h.deleted.some((path) => path.endsWith('/visio/peers/me'))).toBe(true);
   });
 
+  it('calls nobody else once it was left while the calls were being placed', async () => {
+    const h = harness();
+    h.joinWith([
+      { peerId: 'a', userName: 'eric' },
+      { peerId: 'b', userName: 'marie' },
+    ]);
+
+    // The person leaves while the first call is being placed.
+    const spy = vi.spyOn(FakeConnection.prototype, 'createOffer').mockImplementationOnce(async () => {
+      await h.session.leave();
+      return { type: 'offer', sdp: 'x' } as RTCSessionDescriptionInit;
+    });
+
+    await h.session.join(LOCAL);
+    spy.mockRestore();
+
+    expect(h.connections).toHaveLength(1);
+    expect(h.connections[0]?.closed).toBe(true);
+  });
+
   it('asks only for what is new, and closes the link of someone who has left', async () => {
     const h = harness();
     h.joinWith([{ peerId: 'a', userName: 'eric' }]);

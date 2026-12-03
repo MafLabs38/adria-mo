@@ -693,7 +693,7 @@ la visio n'est public (§ 10.2).
   règle par `TURNURLS` (`turn:` ou `turns:`) et `TURNSECRETFILE` (le secret partagé du relais, lu dans un
   **fichier monté**), qui vont ensemble. Le relais est réglé en `use-auth-secret` : l'application ne donne jamais
   le secret au navigateur, elle lui remet un **identifiant éphémère** (valable huit heures, de la forme
-  `expiration:compte`, avec son mot de passe calculé par HMAC-SHA1 du secret). Un secret illisible laisse la
+  `expiration:compte`, avec son mot de passe calculé par HMAC-SHA1 du secret). Un secret illisible ou vide laisse la
   salle ouverte sans relais, et la page le dit. Le relais doit refuser les adresses privées et locales
   (`denied-peer-ip` de coturn) : sans cela il ouvrirait un chemin vers le réseau de l'hébergeur. Aucun serveur
   STUN public n'est choisi par défaut : cela dirait l'adresse des administrateurs à un tiers.
