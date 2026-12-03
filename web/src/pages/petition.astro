@@ -1,0 +1,19 @@
+---
+import PetitionPage from '../components/public/PetitionPage';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withSlash } from '../lib/paths';
+import { dataUrl } from '../lib/snapshot';
+
+const base = withSlash(import.meta.env.BASE_URL);
+const data = dataUrl(base, import.meta.env.PUBLIC_ADRIAMO_DATA_URL);
+// The address of the back end when it is not the address of the site (spec §10.3); empty: the same address, under /api/v1.
+const api = import.meta.env.PUBLIC_ADRIAMO_API_URL ?? '';
+---
+
+<BaseLayout
+  section="constats"
+  title="Pétition · Adria MO"
+  description="Une pétition des habitants de l'immeuble : son texte, le nombre de signatures, et comment signer."
+>
+  <PetitionPage client:load data={data} api={api} list={base} />
+</BaseLayout>

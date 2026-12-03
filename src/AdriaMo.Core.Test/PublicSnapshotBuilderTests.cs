@@ -1,4 +1,5 @@
 using AdriaMo.Core.Constats;
+using AdriaMo.Core.Petitions;
 using AdriaMo.Core.Publishing;
 
 namespace AdriaMo.Core.Test;
@@ -16,7 +17,7 @@ public sealed class PublicSnapshotBuilderTests
             [ConstatTests.NewConstat(1), ConstatTests.NewConstat(2, isPublic: false)], Now, "Europe/Paris");
 
         snapshot.Constats.Select(c => c.Number).Should().Equal(1);
-        snapshot.Version.Should().Be(1);
+        snapshot.Version.Should().Be(2);
         snapshot.PublishedAt.Should().Be(Now);
         snapshot.TimeZone.Should().Be("Europe/Paris");
     }
@@ -122,5 +123,38 @@ public sealed class PublicSnapshotBuilderTests
         noConstats.Should().Throw<ArgumentNullException>();
         noZone.Should().Throw<ArgumentException>();
         noFiles.Should().Throw<ArgumentNullException>();
+    }
+
+    private static PetitionState Petition(int id, PetitionStatus status, int signatures, DateTimeOffset? openedAt) =>
+        new(id, $"Pétition {id}", "Texte", "f".PadRight(64, 'f'), status, signatures, openedAt, status == PetitionStatus.Closed ? Now : null);
+
+    [Fact]
+    public void An_open_or_closed_petition_is_published_with_its_count_and_a_draft_is_not()
+    {
+        var snapshot = PublicSnapshotBuilder.Build(
+            [],
+            Now,
+            "Europe/Paris",
+            petitions:
+            [
+                Petition(1, PetitionStatus.Closed, 12, Now.AddDays(-30)),
+                Petition(2, PetitionStatus.Draft, 0, null),
+                Petition(3, PetitionStatus.Open, 7, Now.AddDays(-2)),
+            ]);
+
+        snapshot.Petitions.Select(p => (p.Id, p.Status, p.Signatures)).Should().Equal((3, "open", 7), (1, "closed", 12));
+        snapshot.Petitions[1].ClosedAt.Should().Be(Now);
+    }
+
+    [Fact]
+    public void A_snapshot_with_no_petition_has_an_empty_list() =>
+        PublicSnapshotBuilder.Build([], Now, "Europe/Paris").Petitions.Should().BeEmpty();
+
+    [Fact]
+    public void The_published_petition_has_no_field_that_could_hold_a_name()
+    {
+        var fields = typeof(PublicPetition).GetProperties().Select(p => p.Name);
+
+        fields.Should().BeEquivalentTo("Id", "Title", "Text", "Fingerprint", "Status", "Signatures", "OpenedAt", "ClosedAt");
     }
 }

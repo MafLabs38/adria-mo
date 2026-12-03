@@ -1,4 +1,5 @@
 using AdriaMo.Core.Constats;
+using AdriaMo.Core.Petitions;
 
 namespace AdriaMo.Core.Publishing;
 
@@ -6,7 +7,7 @@ namespace AdriaMo.Core.Publishing;
 public static class PublicSnapshotBuilder
 {
     /// <summary>The version of the published format.</summary>
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     /// <summary>The folder of the published photos, relative to the snapshot.</summary>
     public const string PhotoFolder = "photos";
@@ -17,12 +18,14 @@ public static class PublicSnapshotBuilder
     /// <param name="timeZone">The IANA time zone of the building.</param>
     /// <param name="isAvailable">Whether the files of a photo can be published; a photo whose files are missing is left out
     /// rather than shown broken. All are, by default.</param>
+    /// <param name="petitions">The petitions; the ones still being written are left out here.</param>
     /// <returns>The snapshot.</returns>
     public static PublicSnapshot Build(
         IEnumerable<Constat> constats,
         DateTimeOffset publishedAt,
         string timeZone,
-        Func<PiecePhoto, bool>? isAvailable = null)
+        Func<PiecePhoto, bool>? isAvailable = null,
+        IEnumerable<PetitionState>? petitions = null)
     {
         ArgumentNullException.ThrowIfNull(constats);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZone);
@@ -33,7 +36,21 @@ public static class PublicSnapshotBuilder
             .ThenByDescending(c => c.Id)
             .Select(c => ToPublic(c, isAvailable ?? (_ => true)))
             .ToArray();
-        return new PublicSnapshot(FormatVersion, publishedAt, timeZone, published);
+        var publicPetitions = (petitions ?? [])
+            .Where(p => p.Status != PetitionStatus.Draft && p.OpenedAt is not null)
+            .OrderByDescending(p => p.OpenedAt)
+            .ThenByDescending(p => p.Id)
+            .Select(p => new PublicPetition(
+                p.Id,
+                p.Title,
+                p.Text,
+                p.Fingerprint,
+                p.Status == PetitionStatus.Open ? "open" : "closed",
+                p.Signatures,
+                p.OpenedAt!.Value,
+                p.ClosedAt))
+            .ToArray();
+        return new PublicSnapshot(FormatVersion, publishedAt, timeZone, published, publicPetitions);
     }
 
     /// <summary>The names of the photo files a snapshot refers to: the ones to publish, and the only ones to keep published.</summary>

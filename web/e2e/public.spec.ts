@@ -8,9 +8,10 @@ const now = new Date();
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
 
 const snapshot = {
-  version: 1,
+  version: 2,
   publishedAt: now.toISOString(),
   timeZone: 'Europe/Paris',
+  petitions: [],
   constats: [
     {
       number: 12,

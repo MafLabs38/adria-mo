@@ -10,6 +10,7 @@ import DevicesPanel from './DevicesPanel';
 import InboxPage from './InboxPage';
 import LoginForm from './LoginForm';
 import MailPage from './MailPage';
+import PetitionsPage from './PetitionsPage';
 import NewConstat from './NewConstat';
 import OfflinePage from './OfflinePage';
 import PasswordForm from './PasswordForm';
@@ -55,7 +56,7 @@ function useHash(): string {
 function Nav({ me, onLogout }: Readonly<{ me: Me; onLogout: () => void }>) {
   const link = 'rounded-lg px-3 py-2 font-semibold text-brand-800 hover:bg-brand-100';
   return (
-    <nav aria-label="Administration" className="mb-4 flex flex-wrap items-center gap-1">
+    <nav aria-label="Administration" className="mb-4 flex flex-wrap items-center gap-1 print:hidden">
       <a className={link} href="#/constats">
         Constats
       </a>
@@ -64,6 +65,9 @@ function Nav({ me, onLogout }: Readonly<{ me: Me; onLogout: () => void }>) {
       </a>
       <a className={link} href="#/mails">
         Mails
+      </a>
+      <a className={link} href="#/petitions">
+        Pétitions
       </a>
       <a className={link} href="#/compte">
         Mon compte
@@ -107,6 +111,9 @@ function Page({ api, me, hash, onMe, failures, onCreated }: Readonly<PageProps>)
   }
   if (hash === '#/mails') {
     return <MailPage api={api} timeZone={me.timeZone} />;
+  }
+  if (hash === '#/petitions') {
+    return <PetitionsPage api={api} timeZone={me.timeZone} />;
   }
   if (hash === '#/comptes' && me.roles.includes(SUPER_ADMIN)) {
     return <UsersPanel api={api} timeZone={me.timeZone} />;

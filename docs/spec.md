@@ -1,4 +1,4 @@
-# Adria MO : spécification (v0.9, 2026-12-03)
+# Adria MO : spécification (v0.10, 2026-12-03)
 
 > Outil de **maîtrise d'ouvrage citoyenne** pour l'immeuble Adria : constater, dater et suivre les
 > défauts des parties communes (malfaçons, dégradations, insalubrité, pannes à répétition), suivre
@@ -35,7 +35,7 @@ L'application fait ce travail de maîtrise d'ouvrage à la place de celle qui ma
 
 | Rôle | Qui | Connexion | Ce qu'il peut faire |
 |---|---|---|---|
-| **Visiteur** | n'importe quel habitant | aucune | Lire les constats publiés. Plus tard (§ 6) : proposer une photo ou un constat, soumis à une **modération stricte par l'IA** et à validation. |
+| **Visiteur** | n'importe quel habitant | aucune | Lire les constats publiés ; **signer une pétition** (§ 14), seule action sans compte. Plus tard (§ 6) : proposer une photo ou un constat, soumis à une **modération stricte par l'IA** et à validation. |
 | **Administrateur** | un ou deux habitants impliqués dans la vie de l'immeuble | identifiant + mot de passe, ou téléphone appairé (§ 4.1) | Tout sur le contenu : créer, modifier, fusionner, clore un constat ; ajouter des pièces ; valider les propositions des visiteurs ; saisir les interventions et les signalements au bailleur ; préparer les mails. |
 | **Super-administrateur** | toi | identifiant + mot de passe (+ TOTP en option) | Tout ce que fait un admin, plus : comptes et rôles, réglages (barème, modération, SMTP), journal de modération, suppression définitive. |
 
@@ -311,6 +311,14 @@ back-end : il marche pareil, que ta machine soit allumée ou non.
 Seules les données publiques sortent : rien de l'administration, aucun compte, aucune pièce
 non validée, aucun original de photo.
 
+**Une seule exception : signer une pétition (§ 14).** La page d'une pétition lit son texte et son nombre
+de signatures dans la photographie, comme le reste, et reste donc lisible back-end arrêté. Seules les
+trois actions du signataire (demander à signer, confirmer, retirer) appellent l'API ; back-end arrêté,
+le formulaire dit « réessayez plus tard » et rien n'est enregistré. Ces trois appels sont les seuls
+ouverts sans compte : pas de cookie, l'en-tête propre à l'application exigé, et, quand la partie
+publique est servie depuis une autre adresse que le back-end, **un seul autre site autorisé**
+(`ADRIAMO__PETITIONS__PUBLICORIGIN`). Aucune autre route n'accepte de requête d'un autre site.
+
 ### 10.3 Les briques
 
 | Brique | Choix |
@@ -462,6 +470,16 @@ Encore ouvert :
 
 1. La structure de l'immeuble (bâtiments, cages, étages, équipements) : à saisir dans le bac à sable,
    pas dans le dépôt.
+2. **Durée de conservation des signatures** d'une pétition terminée (noms, adresses, logements) : à
+   fixer avant la mise en production (§ 14). D'ici là, rien n'est supprimé tout seul, sauf une
+   signature non confirmée (7 jours) ou retirée (aussitôt).
+
+Décidé le 2026-12-03 (pétitions) : l'utilisateur veut une **vraie pétition officielle**, mais **très
+simple**, pour une population peu à l'aise avec le numérique et en partie analphabète : un prénom, un
+nom, une adresse mail, un gros bouton, des phrases courtes (§ 14). La preuve est celle d'une signature
+simple confirmée par mail, **pas** d'une signature électronique qualifiée (qui exige un prestataire
+agréé et payant) ; les signatures sur papier sont saisies par un administrateur. Pas de code d'immeuble
+ni de signature dessinée, jugés trop compliqués. Réalisée avant les verticales 2 et 3, à sa demande.
 
 ## 13. Découpage en verticales (une démo et une PR chacune)
 
@@ -484,3 +502,94 @@ Encore ouvert :
    sauvegardes.
 7. **Intégration dans Adria Résidents** : paquet `adria-ui` partagé, onglet « Constats » servi sous
    `/constats`, composant « Derniers constats » sur l'accueil d'Adria.
+8. **Pétitions** (réalisée avant les verticales 2 et 3, voir § 12) : signature sur la page publique
+   confirmée par mail, reçu avec empreinte, retrait, signatures papier, liste à remettre.
+
+---
+
+## 14. Pétitions
+
+Une **pétition** est un texte que les habitants signent sur la page publique, avec le nombre de
+signataires. Elle est **officielle** (on sait qui a signé, une fois par personne, et que le texte n'a
+pas changé) et **très simple** : le public visé est peu à l'aise avec le numérique, parfois illettré.
+
+### 14.1 Le parcours du signataire
+
+1. Il ouvre la pétition (l'accueil annonce celle qui est ouverte), lit le texte, remplit **trois champs**
+   (prénom, nom, adresse mail) et un quatrième facultatif (cage et étage), puis appuie sur **« Je signe »**.
+2. Le serveur lui envoie un **mail de confirmation**. Il ouvre le lien et appuie sur **« Je confirme »** :
+   la signature compte alors. Ouvrir le lien ne confirme rien (un logiciel de messagerie qui ouvre les
+   liens ne doit signer pour personne) ; le secret du lien est dans la partie `#` de l'adresse, qui ne
+   va jamais dans un journal de serveur.
+3. Il reçoit un **reçu** : sa référence (`P4-0008`), la date et l'heure, **l'empreinte du texte signé**
+   (SHA-256), et un lien pour **retirer** sa signature. Le retrait **efface** son nom et son adresse.
+
+Les phrases sont courtes, les caractères grands, un seul bouton par écran, chaque erreur dite sous le
+champ en français simple. La page ne contient aucune règle de validation : c'est le back-end qui juge et
+dont les codes sont traduits.
+
+### 14.2 La preuve, et ce qu'elle n'est pas
+
+- Le texte est **figé à l'ouverture**, avec son empreinte (titre et texte, fins de ligne et espaces de
+  bord ignorés) : si un seul mot change, l'empreinte change. Elle est sur la page, dans chaque reçu et
+  dans la liste remise.
+- Chaque signature a une **référence**, une **date de confirmation** et l'**adresse confirmée** (une
+  seule signature par adresse et par pétition).
+- La **liste à remettre** (imprimée ou enregistrée en PDF par le navigateur) porte le texte, chaque
+  signature qui compte (référence, nom, logement, date, origine « mail confirmé » ou « papier »),
+  l'empreinte du texte et **l'empreinte de la liste** : retirer, ajouter ou modifier un nom après
+  l'impression la change.
+- **Ce n'est pas une signature électronique qualifiée** (règlement eIDAS), qui demande un prestataire
+  agréé, payant et lourd pour les signataires. C'est une signature simple, confirmée par une adresse
+  mail ; l'apprécier est l'affaire de celui qui la reçoit. Si un jour il faut mieux, ce sera un autre
+  mécanisme, et une décision.
+
+### 14.3 Les signatures sur papier
+
+Beaucoup d'habitants n'ont pas de mail ou ne savent pas s'en servir. Un administrateur **saisit les
+signatures recueillies sur feuille** (prénom, nom, cage et étage) : elles comptent aussitôt, sont
+marquées **« sur papier »** partout, et il garde les feuilles scannées comme preuve.
+
+### 14.4 Les règles
+
+- Une pétition est **en préparation** (privée, le texte peut changer), puis **ouverte** (publique, le texte
+  ne change plus), puis **terminée** (publique, plus de signature). Pas de retour en arrière ; seule une
+  pétition en préparation se supprime.
+- Le public ne voit que **le texte, le nombre de signatures et l'empreinte** : jamais un nom, une adresse
+  ou un logement (la photographie publiée n'a aucun champ pour cela).
+- Une **signature non confirmée** est oubliée au bout de **7 jours** (`ADRIAMO__PETITIONS__PENDINGDAYS`) : un
+  nom et une adresse ne sont pas gardés pour rien. Une signature retirée est effacée aussitôt.
+- Quelqu'un qui **signe deux fois** n'est compté qu'une fois ; il reçoit un mail « vous avez déjà signé »
+  avec sa référence. Le serveur répond de la même façon dans tous les cas : il ne révèle pas si une
+  adresse a déjà signé. Un mail n'est pas renvoyé à la même signature avant **2 minutes**.
+- Si le mail de confirmation ne peut pas partir, le signataire est prévenu et rien n'est compté ; si c'est
+  le reçu, la signature compte, la page le dit et donne la référence.
+- Après la fermeture, un signataire peut encore retirer sa signature ; personne ne peut plus confirmer.
+
+### 14.5 Contre les abus
+
+Un champ que personne ne voit (seul un robot le remplit) ; une limite de demandes par minute et par
+adresse IP (`ADRIAMO__PETITIONS__SIGNATURESPERMINUTE`, 10 par défaut) ; une signature par adresse ; des
+noms refusés quand ils contiennent un chiffre, une adresse ou un lien. Turnstile viendra avec les
+contributions des visiteurs (§ 6).
+
+### 14.6 Données personnelles
+
+Le nom, l'adresse mail et le logement d'un signataire sont des données personnelles, **collectées avec son
+accord** (il appuie sur le bouton, deux fois) et **non publiées**. Il peut les faire effacer seul, par le
+lien de son reçu, ou en le demandant à un administrateur, qui supprime la signature. La durée de
+conservation après la fin d'une pétition reste à fixer (§ 12, question 2).
+
+### 14.7 Dans l'administration
+
+La page « Pétitions » permet de rédiger, ouvrir et terminer une pétition, de voir ses signatures (avec les
+adresses et celles qui attendent leur confirmation), d'ajouter une signature papier, d'en supprimer une, et
+d'ouvrir la **liste à remettre**.
+
+### 14.8 Réglages
+
+L'envoi des mails demande `ADRIAMO__MAIL__HOST`, `FROM` et **`PUBLICURL`** (les liens des mails y pointent,
+§ 9). Sans cela, la page dit que la signature par mail est indisponible et propose le papier. Le reste :
+`ADRIAMO__PETITIONS__PUBLICORIGIN` (l'adresse du site public quand elle diffère de celle du back-end, sans
+chemin, par exemple `https://residents.example.org`), `SIGNATURESPERMINUTE`, `PENDINGDAYS`. Côté front,
+`PUBLIC_ADRIAMO_API_URL` désigne l'API que la page de signature appelle quand elle est servie ailleurs.

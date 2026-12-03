@@ -1,4 +1,7 @@
-/** The administration's calls to the back end (never made by the public pages, spec §10.2). */
+/**
+ * The calls to the back end: the administration's, and the three of a signer of a petition (spec §14), the only ones the public
+ * pages make. Everything else public is read from the published snapshot (spec §10.2).
+ */
 
 /** The header the back end requires on every request that changes something (spec §2.1). */
 export const APP_HEADER = 'X-Adria-Mo';
@@ -72,10 +75,9 @@ export class Api {
     if (!response.ok) {
       throw await errorOf(response);
     }
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return (await response.json()) as T;
+    // 204 No Content, and 202 Accepted with nothing to say (a request to sign): no body to read.
+    const answer = await response.text();
+    return (answer === '' ? undefined : JSON.parse(answer)) as T;
   }
 
   get<T>(path: string): Promise<T> {

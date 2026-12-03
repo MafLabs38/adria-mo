@@ -38,6 +38,14 @@ internal static class SettingsSetup
                     || (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && !text.EndsWith('/')),
                 "Mail:PublicUrl is an http(s) address without a trailing slash.")
             .ValidateOnStart();
+        services.AddOptions<PetitionOptions>()
+            .Bind(configuration.GetSection(PetitionOptions.Section))
+            .ValidateDataAnnotations()
+            .Validate(
+                o => o.PublicOriginOrNull is not { } text
+                    || (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && url.AbsolutePath == "/" && !text.EndsWith('/')),
+                "Petitions:PublicOrigin is an http(s) address with no path, like https://example.org.")
+            .ValidateOnStart();
         services.AddOptions<NetworkOptions>().Bind(configuration.GetSection(NetworkOptions.Section));
         return services;
     }
