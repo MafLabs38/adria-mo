@@ -153,6 +153,18 @@ internal static class ChatEndpoints
         }
 
         var member = await MemberAsync(db, users.GetUserId(http.User)!, cancellationToken);
+        var addressChanged = member.ReminderEmail != check.Email;
+        if (addressChanged || member.ReminderMinutes != check.Minutes)
+        {
+            // What the administrator changed answers the failure shown; a corrected address is tried for the messages that wait.
+            member.ReminderError = null;
+        }
+
+        if (addressChanged)
+        {
+            member.LastRemindedAt = null;
+        }
+
         member.ReminderMinutes = check.Minutes;
         member.ReminderEmail = check.Email;
         await db.SaveChangesAsync(cancellationToken);

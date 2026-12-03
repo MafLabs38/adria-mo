@@ -52,10 +52,10 @@ export default function ChatPage({ api, timeZone, onRead }: Readonly<Props>) {
     if (newest.current > readUpTo.current && document.visibilityState === 'visible') {
       const [before, upTo] = [readUpTo.current, newest.current];
       readUpTo.current = upTo;
-      markRead(api, upTo).then(onRead, (failure: unknown) => {
+      markRead(api, upTo).then(onRead, (error_: unknown) => {
         // Not read after all: the next look tries again.
         readUpTo.current = Math.min(readUpTo.current, before);
-        setError(failure);
+        setError(error_);
       });
     }
   }, [api, onRead]);

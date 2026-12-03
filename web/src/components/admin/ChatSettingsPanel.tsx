@@ -42,8 +42,9 @@ export default function ChatSettingsPanel({ api }: Readonly<{ api: Api }>) {
       <ErrorMessage error={error} />
       {settings?.reminderError ? (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-900">
-          Le dernier rappel n’a pas pu partir ({settings.reminderError}). Il ne sera pas renvoyé pour les mêmes messages
-          : vérifiez votre adresse.
+          Le dernier rappel n’a pas pu partir ({settings.reminderError}) : le serveur de mail n’a pas répondu ou a
+          refusé l’adresse. Il ne sera pas renvoyé pour les mêmes messages. Corrigez votre adresse et enregistrez : un
+          nouvel essai aura lieu.
         </p>
       ) : null}
       {settings === null ? null : (

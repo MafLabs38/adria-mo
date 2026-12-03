@@ -247,8 +247,33 @@ public sealed class ChatTests
         await Send(eric, "encore");
         factory.Clock.Advance(TimeSpan.FromMinutes(20));
         await notifier.TickAsync(Ct);
-        factory.Transport.Sent.Select(m => m.To[0]).Should().Contain("marie@exemple.test");
+        factory.Transport.Sent.Select(m => m.To[0]).Should().Equal("paul@exemple.test", "marie@exemple.test");
         (await marie.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_corrected_address_clears_the_failure_and_gets_the_reminder_that_did_not_leave()
+    {
+        await using var factory = new ChatFactory();
+        var eric = await factory.AdminAsync("eric");
+        var marie = await factory.AdminAsync("marie");
+        (await marie.PutAsJsonAsync("/api/v1/chat/settings", new { reminderMinutes = 15, email = "marie@exemple.test" }, Ct)).EnsureSuccessStatusCode();
+        await Send(eric, "bonjour");
+        factory.Transport.RefusedAddress = "marie@exemple.test";
+        var notifier = factory.Notifier;
+        factory.Clock.Advance(TimeSpan.FromMinutes(20));
+        await notifier.TickAsync(Ct);
+        (await marie.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().NotBeNullOrEmpty();
+
+        // The same settings saved again change nothing: the failure stays.
+        (await marie.PutAsJsonAsync("/api/v1/chat/settings", new { reminderMinutes = 15, email = "marie@exemple.test" }, Ct)).EnsureSuccessStatusCode();
+        (await marie.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().NotBeNullOrEmpty();
+
+        (await marie.PutAsJsonAsync("/api/v1/chat/settings", new { reminderMinutes = 15, email = "marie.dupont@exemple.test" }, Ct)).EnsureSuccessStatusCode();
+        (await marie.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().BeNull();
+        await notifier.TickAsync(Ct);
+
+        factory.Transport.Sent.Select(m => m.To[0]).Should().Equal("marie.dupont@exemple.test");
     }
 
     [Fact]

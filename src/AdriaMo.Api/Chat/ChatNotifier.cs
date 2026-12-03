@@ -124,7 +124,7 @@ internal sealed partial class ChatNotifier(
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            member.ReminderError = exception.Message.Length > ChatRules.ReminderErrorMaxLength ? exception.Message[..ChatRules.ReminderErrorMaxLength] : exception.Message;
+            member.ReminderError = exception.GetType().Name;
             await db.SaveChangesAsync(cancellationToken);
             LogReminderFailed(logger, exception);
         }
