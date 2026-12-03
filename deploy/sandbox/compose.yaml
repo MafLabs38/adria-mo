@@ -25,6 +25,8 @@ services:
       ADRIAMO__MAIL__FROMNAME: Adria MO (bac à sable)
       ADRIAMO__MAIL__PUBLICURL: ${ADRIAMO_PUBLIC_URL:-}
       ADRIAMO__MAIL__ADMINURL: ${ADRIAMO_ADMIN_URL:-}
+      # The video room (spec §16): without a STUN server two browsers on the same network find each other, which is the sandbox.
+      ADRIAMO__VISIO__STUNURLS: ${ADRIAMO_STUN_URLS:-}
     volumes:
       - ${ADRIAMO_STATE:?the folder of the sandbox state}/data:/data
       - ${ADRIAMO_STATE}/publish:/publish

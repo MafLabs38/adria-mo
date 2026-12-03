@@ -18,6 +18,7 @@ import OfflinePage from './OfflinePage';
 import PasswordForm from './PasswordForm';
 import { SUPER_ADMIN, type Me } from './types';
 import UsersPanel from './UsersPanel';
+import VisioPage from './VisioPage';
 import { useUnread } from './useUnread';
 import { ErrorMessage, errorText, secondaryButton } from './ui';
 
@@ -75,6 +76,9 @@ function Nav({ me, unread, onLogout }: Readonly<{ me: Me; unread: number; onLogo
           </span>
         )}
       </a>
+      <a className={link} href="#/visio">
+        Visio
+      </a>
       <a className={link} href="#/mails">
         Mails
       </a>
@@ -125,6 +129,9 @@ function Page({ api, me, hash, onMe, failures, onCreated, onChatRead }: Readonly
   }
   if (hash === '#/messagerie') {
     return <ChatPage api={api} timeZone={me.timeZone} onRead={onChatRead} />;
+  }
+  if (hash === '#/visio') {
+    return <VisioPage api={api} />;
   }
   if (hash === '#/mails') {
     return <MailPage api={api} timeZone={me.timeZone} />;

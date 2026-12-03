@@ -164,3 +164,37 @@ internal sealed class PetitionOptions
     [System.ComponentModel.DataAnnotations.Range(1, 60)]
     public int PendingDays { get; set; } = 7;
 }
+
+/// <summary>
+/// The video room of the administrators (<c>ADRIAMO__VISIO__*</c>, spec §16). Two browsers on the same network find each other with
+/// nothing set; over the Internet they need a STUN server, and behind some boxes a relay (TURN, such as coturn).
+/// </summary>
+internal sealed class VisioOptions
+{
+    /// <summary>The section name.</summary>
+    public const string Section = "Visio";
+
+    /// <summary>The STUN servers, as <c>stun:host:port</c> addresses separated by commas or spaces; empty for none.</summary>
+    public string? StunUrls { get; set; }
+
+    /// <summary>The TURN relays, <c>turn:host:port</c> or <c>turns:host:port</c> addresses separated by commas or spaces; empty for none.</summary>
+    public string? TurnUrls { get; set; }
+
+    /// <summary>
+    /// The file holding the secret shared with the relay (coturn's <c>static-auth-secret</c>, a mounted secret read at each request):
+    /// each administrator is given a credential that expires after a few hours, never the secret itself.
+    /// </summary>
+    public string? TurnSecretFile { get; set; }
+
+    /// <summary>The STUN addresses, one by one.</summary>
+    /// <returns>The addresses.</returns>
+    public IReadOnlyList<string> Stun() => Split(StunUrls);
+
+    /// <summary>The TURN addresses, one by one.</summary>
+    /// <returns>The addresses.</returns>
+    public IReadOnlyList<string> Turn() => Split(TurnUrls);
+
+    private static string[] Split(string? text) =>
+        (text ?? "").Split([',', ' ', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+

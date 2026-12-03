@@ -10,6 +10,7 @@ using AdriaMo.Api.Photos;
 using AdriaMo.Api.Publishing;
 using AdriaMo.Api.Security;
 using AdriaMo.Api.Settings;
+using AdriaMo.Api.Visio;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
@@ -52,6 +53,7 @@ builder.Services.AddSingleton<MailScheduler>();
 builder.Services.AddHostedService(services => services.GetRequiredService<MailScheduler>());
 builder.Services.AddSingleton<ChatNotifier>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ChatNotifier>());
+builder.Services.AddSingleton<VisioRoom>();
 builder.Services.AddSingleton<PetitionMailer>();
 builder.Services.AddSingleton<PetitionPuzzles>();
 builder.Services.AddScoped<PetitionSigning>();
@@ -93,7 +95,8 @@ app.MapGroup("/api/v1")
     .MapInbox()
     .MapMail()
     .MapPetitions()
-    .MapChat();
+    .MapChat()
+    .MapVisio();
 
 await app.RunAsync();
 
