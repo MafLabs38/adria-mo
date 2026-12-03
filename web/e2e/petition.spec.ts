@@ -16,7 +16,7 @@ const petition = {
 };
 
 function snapshot(petitions: unknown[]) {
-  return { version: 2, publishedAt: '2026-12-03T10:00:00+01:00', timeZone: 'Europe/Paris', constats: [], petitions };
+  return { version: 1, publishedAt: '2026-12-03T10:00:00+01:00', timeZone: 'Europe/Paris', constats: [], petitions };
 }
 
 test('@smoke an open petition is announced on the home page and signed in three plain steps', async ({ page }) => {

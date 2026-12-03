@@ -17,7 +17,7 @@ public sealed class PublicSnapshotBuilderTests
             [ConstatTests.NewConstat(1), ConstatTests.NewConstat(2, isPublic: false)], Now, "Europe/Paris");
 
         snapshot.Constats.Select(c => c.Number).Should().Equal(1);
-        snapshot.Version.Should().Be(2);
+        snapshot.Version.Should().Be(1, "petitions are a field added: a page built before them still reads the snapshot");
         snapshot.PublishedAt.Should().Be(Now);
         snapshot.TimeZone.Should().Be("Europe/Paris");
     }

@@ -24,6 +24,9 @@ internal enum SignOutcome
 
     /// <summary>The mail server did not take the mail.</summary>
     MailFailed,
+
+    /// <summary>The petitions have sent as many mails as they may this hour.</summary>
+    Busy,
 }
 
 /// <summary>What came of the use of a confirmation link.</summary>
@@ -58,9 +61,6 @@ internal sealed partial class PetitionSigning(
     TimeProvider time,
     ILogger<PetitionSigning> logger)
 {
-    /// <summary>How long a signer waits before another mail leaves for the same signature.</summary>
-    public static readonly TimeSpan ResendDelay = TimeSpan.FromMinutes(2);
-
     /// <summary>Takes a request to sign.</summary>
     /// <param name="petitionId">The petition.</param>
     /// <param name="check">The signature, checked and cleaned, with an address.</param>
@@ -75,7 +75,7 @@ internal sealed partial class PetitionSigning(
             return SignOutcome.NotFound;
         }
 
-        if (petition.Status == PetitionStatus.Closed)
+        if (!PetitionRules.IsOpenForSignatures(petition.Status))
         {
             return SignOutcome.Closed;
         }
@@ -86,34 +86,35 @@ internal sealed partial class PetitionSigning(
         }
 
         var now = time.GetUtcNow();
-        await ForgetExpiredAsync(now, cancellationToken);
+        await PetitionRetention.ForgetExpiredAsync(db, now, options.Value.PendingDays, cancellationToken);
         var signature = await db.PetitionSignatures.FirstOrDefaultAsync(s => s.PetitionId == petitionId && s.Email == check.Email, cancellationToken);
+        if (signature is not null && !PetitionRules.MaySendAgain(signature.ConfirmationSentAt, now))
+        {
+            return SignOutcome.Accepted;
+        }
+
+        var hourAgo = now - TimeSpan.FromHours(1);
+        if (await db.PetitionSignatures.CountAsync(s => s.ConfirmationSentAt > hourAgo, cancellationToken) >= options.Value.MailsPerHour)
+        {
+            return SignOutcome.Busy;
+        }
+
         try
         {
-            if (signature is not null && !WaitedLongEnough(signature, now))
-            {
-                return SignOutcome.Accepted;
-            }
-
-            if (signature is { ConfirmedAt: not null })
-            {
-                await mailer.SendAlreadySignedAsync(petition, signature, cancellationToken);
-                signature.ConfirmationSentAt = now;
-            }
-            else
-            {
-                await AskAsync(petition, signature, check, now, cancellationToken);
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
+            await SendAsync(petition, signature, check, now, cancellationToken);
             return SignOutcome.Accepted;
         }
         catch (DbUpdateException)
         {
-            // The same person asked twice at once: the other request made the signature.
-            return SignOutcome.Accepted;
+            // The same person asked twice at once: the other request made the signature. Any other database failure goes on.
+            if (await AlreadyThereAsync(petitionId, check.Email, cancellationToken))
+            {
+                return SignOutcome.Accepted;
+            }
+
+            throw;
         }
-        catch (Exception exception) when (IsMailFailure(exception))
+        catch (Exception exception) when (IsMailFailure(exception, cancellationToken))
         {
             LogMailFailed(logger, exception.GetType().Name);
             return SignOutcome.MailFailed;
@@ -141,29 +142,26 @@ internal sealed partial class PetitionSigning(
         var petition = await db.Petitions.FirstAsync(p => p.Id == signature.PetitionId, cancellationToken);
         if (signature.ConfirmedAt is not null)
         {
-            // The link is used twice (a double click, a mail program that opened it): the same answer, and no second mail.
-            return (ConfirmOutcome.Confirmed, Confirmed(petition, signature, receiptSent: true));
+            return (ConfirmOutcome.Confirmed, await AlreadyConfirmedAsync(petition, signature, cancellationToken));
         }
 
         var now = time.GetUtcNow();
-        if (signature.CreatedAt < now - TimeSpan.FromDays(options.Value.PendingDays))
+        if (PetitionRules.IsExpired(signature.ConfirmationSentAt ?? signature.CreatedAt, now, options.Value.PendingDays))
         {
             db.PetitionSignatures.Remove(signature);
             await db.SaveChangesAsync(cancellationToken);
             return (ConfirmOutcome.Unknown, null);
         }
 
-        if (petition.Status != PetitionStatus.Open)
+        if (!PetitionRules.IsOpenForSignatures(petition.Status))
         {
             return (ConfirmOutcome.Closed, null);
         }
 
-        var withdrawToken = PetitionToken.Create();
         signature.ConfirmedAt = now;
-        signature.WithdrawTokenHash = PetitionToken.Hash(withdrawToken);
         await db.SaveChangesAsync(cancellationToken);
         queue.Request();
-        return (ConfirmOutcome.Confirmed, Confirmed(petition, signature, await TrySendReceiptAsync(petition, signature, withdrawToken, cancellationToken)));
+        return (ConfirmOutcome.Confirmed, Confirmed(petition, signature, await TrySendReceiptAsync(petition, signature, cancellationToken)));
     }
 
     /// <summary>Withdraws a signature by the secret of its link, and erases it.</summary>
@@ -192,9 +190,16 @@ internal sealed partial class PetitionSigning(
         return title;
     }
 
-    private async Task AskAsync(
-        Petition petition, PetitionSignature? existing, SignatureCheck check, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task SendAsync(Petition petition, PetitionSignature? existing, SignatureCheck check, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (existing is { ConfirmedAt: not null })
+        {
+            await mailer.SendAlreadySignedAsync(petition, existing, cancellationToken);
+            existing.ConfirmationSentAt = now;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         var signature = existing;
         if (signature is null)
         {
@@ -220,41 +225,52 @@ internal sealed partial class PetitionSigning(
 
         await mailer.SendConfirmationAsync(petition, signature, token, cancellationToken);
         signature.ConfirmationSentAt = now;
+        await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<bool> TrySendReceiptAsync(Petition petition, PetitionSignature signature, string withdrawToken, CancellationToken cancellationToken)
+    /// <summary>The link is used again: the same answer, and the receipt is sent again if it never left.</summary>
+    private async Task<ConfirmedDto> AlreadyConfirmedAsync(Petition petition, PetitionSignature signature, CancellationToken cancellationToken)
     {
+        var receiptSent = signature.ReceiptSentAt is not null || await TrySendReceiptAsync(petition, signature, cancellationToken);
+        return Confirmed(petition, signature, receiptSent);
+    }
+
+    /// <summary>Makes a link to withdraw and sends the receipt that carries it; only the fingerprint of the link is kept.</summary>
+    private async Task<bool> TrySendReceiptAsync(Petition petition, PetitionSignature signature, CancellationToken cancellationToken)
+    {
+        var withdrawToken = PetitionToken.Create();
+        signature.WithdrawTokenHash = PetitionToken.Hash(withdrawToken);
+        await db.SaveChangesAsync(cancellationToken);
         try
         {
             await mailer.SendReceiptAsync(petition, signature, withdrawToken, cancellationToken);
+            signature.ReceiptSentAt = time.GetUtcNow();
+            await db.SaveChangesAsync(cancellationToken);
             return true;
         }
-        catch (Exception exception) when (IsMailFailure(exception))
+        catch (Exception exception) when (IsMailFailure(exception, cancellationToken))
         {
-            // The signature counts; the receipt did not leave. The page says so, and an administrator can help.
+            // The signature counts; the receipt did not leave. The page says so, and the link, used again, tries again.
             LogMailFailed(logger, exception.GetType().Name);
             return false;
         }
     }
 
-    private static bool WaitedLongEnough(PetitionSignature signature, DateTimeOffset now) =>
-        signature.ConfirmationSentAt is not { } sent || now - sent >= ResendDelay;
+    private async Task<bool> AlreadyThereAsync(int petitionId, string? email, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        return await db.PetitionSignatures.AnyAsync(s => s.PetitionId == petitionId && s.Email == email, cancellationToken);
+    }
 
-    private static bool IsMailFailure(Exception exception) =>
-        exception is IOException or InvalidOperationException or TimeoutException or System.Net.Sockets.SocketException
-            or MailKit.ProtocolException or MailKit.ServiceNotConnectedException or MailKit.ServiceNotAuthenticatedException;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Any failure of the transport is a mail that did not leave (an unknown recipient, a refused login, a lost connection): the signer is told and nothing is lost. Cancellation is not one.")]
+    private static bool IsMailFailure(Exception exception, CancellationToken cancellationToken) =>
+        exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
 
     private static ConfirmedDto Confirmed(Petition petition, PetitionSignature signature, bool receiptSent) => new(
         petition.Title, signature.FirstName, signature.LastName, signature.Reference, signature.ConfirmedAt!.Value, receiptSent);
-
-    private Task ForgetExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        // A signature nobody confirmed is a name and an address kept for nothing.
-        var limit = now - TimeSpan.FromDays(options.Value.PendingDays);
-        return db.PetitionSignatures
-            .Where(s => s.ConfirmedAt == null && s.Source == SignatureSource.Web && s.CreatedAt < limit)
-            .ExecuteDeleteAsync(cancellationToken);
-    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A petition mail did not leave ({Kind}).")]
     private static partial void LogMailFailed(ILogger logger, string kind);

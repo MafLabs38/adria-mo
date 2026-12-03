@@ -8,7 +8,8 @@ changing behaviour.
 1. **Public repository, no data.** Never commit a real photo, address, name, e-mail, domain of the maintainer's home network, token
    or password, not even in a test or a doc. Test data is invented. Secrets are read from mounted files or the environment.
 2. **The public part never depends on the back end** (spec §10.2): public pages read only the published snapshot; nothing public
-   calls the API. Only public data is published (no account, pending item, original photo or GPS).
+   calls the API, except the three calls of the petition page (sign, confirm, withdraw: spec §10.2 and §14). Only public data is
+   published (no account, pending item, original photo or GPS, no signer).
 3. **Integrable front** (spec §10.5): same stack and theme as Adria Résidents (Astro + Tailwind tokens of `web/src/styles/global.css`),
    mobile first, base path never hard-coded (`import.meta.env.BASE_URL`).
 4. **Layers**: product rules in `AdriaMo.Core` (plain C#, no ASP.NET, no storage), endpoints thin in `AdriaMo.Api`, under `/api/v1`.

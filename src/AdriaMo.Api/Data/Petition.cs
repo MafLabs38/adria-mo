@@ -79,7 +79,11 @@ internal sealed class PetitionSignature
     /// <summary>The fingerprint of the token in the link to withdraw, made at the confirmation.</summary>
     public string? WithdrawTokenHash { get; set; }
 
-    /// <summary>When the confirmation mail last left, so that a signer who tries again does not send a flood of mails.</summary>
+    /// <summary>When the receipt left; <c>null</c> when it has not (the mail server failed), so that the link of the confirmation,
+    /// used again, sends it again.</summary>
+    public DateTimeOffset? ReceiptSentAt { get; set; }
+
+    /// <summary>When a mail last left for this signature (the confirmation link, or the answer to a second request), so that a signer who tries again does not send a flood of mails.</summary>
     public DateTimeOffset? ConfirmationSentAt { get; set; }
 
     /// <summary>The reference the signer holds.</summary>

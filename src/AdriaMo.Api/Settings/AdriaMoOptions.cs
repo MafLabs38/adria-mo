@@ -147,6 +147,13 @@ internal sealed class PetitionOptions
     [System.ComponentModel.DataAnnotations.Range(1, 1000)]
     public int SignaturesPerMinute { get; set; } = 10;
 
+    /// <summary>
+    /// The most mails the petitions send in one hour, whoever asks: the sender's address is also the one of the mails to the
+    /// landlord, and its reputation must not depend on strangers. Past it, signing says to try later.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Range(1, 10000)]
+    public int MailsPerHour { get; set; } = 200;
+
     /// <summary>How many days a signature waits for its confirmation before it is forgotten.</summary>
     [System.ComponentModel.DataAnnotations.Range(1, 60)]
     public int PendingDays { get; set; } = 7;

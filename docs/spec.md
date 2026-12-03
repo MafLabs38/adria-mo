@@ -557,20 +557,27 @@ marquées **« sur papier »** partout, et il garde les feuilles scannées comme
   pétition en préparation se supprime.
 - Le public ne voit que **le texte, le nombre de signatures et l'empreinte** : jamais un nom, une adresse
   ou un logement (la photographie publiée n'a aucun champ pour cela).
-- Une **signature non confirmée** est oubliée au bout de **7 jours** (`ADRIAMO__PETITIONS__PENDINGDAYS`) : un
-  nom et une adresse ne sont pas gardés pour rien. Une signature retirée est effacée aussitôt.
+- Une **signature non confirmée** est oubliée **7 jours après le dernier lien envoyé**
+  (`ADRIAMO__PETITIONS__PENDINGDAYS`) : un nom et une adresse ne sont pas gardés pour rien. Il n'y a pas de
+  tâche de fond : le ménage se fait à chaque demande de signature, à chaque ouverture d'un lien de
+  confirmation et quand un administrateur ouvre la liste des pétitions (donc même pour une pétition
+  terminée). Une signature retirée est effacée aussitôt.
 - Quelqu'un qui **signe deux fois** n'est compté qu'une fois ; il reçoit un mail « vous avez déjà signé »
   avec sa référence. Le serveur répond de la même façon dans tous les cas : il ne révèle pas si une
-  adresse a déjà signé. Un mail n'est pas renvoyé à la même signature avant **2 minutes**.
-- Si le mail de confirmation ne peut pas partir, le signataire est prévenu et rien n'est compté ; si c'est
-  le reçu, la signature compte, la page le dit et donne la référence.
+  adresse a déjà signé. Un mail n'est pas renvoyé à la même signature avant **2 minutes**, et le serveur
+  n'envoie pas plus de **200 mails par heure** pour les pétitions (`ADRIAMO__PETITIONS__MAILSPERHOUR`) : au-delà,
+  la page dit que beaucoup de monde signe et propose de réessayer plus tard ou de signer sur papier.
+- Si le mail de confirmation ne peut pas partir (quelle que soit la raison : serveur absent, adresse
+  refusée), le signataire est prévenu et rien n'est compté ; si c'est le reçu, la signature compte, la page
+  le dit et donne la référence, et le reçu repart quand le signataire rouvre son lien.
 - Après la fermeture, un signataire peut encore retirer sa signature ; personne ne peut plus confirmer.
 
 ### 14.5 Contre les abus
 
 Un champ que personne ne voit (seul un robot le remplit) ; une limite de demandes par minute et par
 adresse IP (`ADRIAMO__PETITIONS__SIGNATURESPERMINUTE`, 10 par défaut) ; une signature par adresse ; des
-noms refusés quand ils contiennent un chiffre, une adresse ou un lien. Turnstile viendra avec les
+noms refusés quand ils contiennent un chiffre, un `@`, une barre ou une forme d'adresse web (`http`, `www`,
+`mot.domaine`) ; les initiales (« J. Dupont ») restent permises. Turnstile viendra avec les
 contributions des visiteurs (§ 6).
 
 ### 14.6 Données personnelles
@@ -591,5 +598,6 @@ d'ouvrir la **liste à remettre**.
 L'envoi des mails demande `ADRIAMO__MAIL__HOST`, `FROM` et **`PUBLICURL`** (les liens des mails y pointent,
 § 9). Sans cela, la page dit que la signature par mail est indisponible et propose le papier. Le reste :
 `ADRIAMO__PETITIONS__PUBLICORIGIN` (l'adresse du site public quand elle diffère de celle du back-end, sans
-chemin, par exemple `https://residents.example.org`), `SIGNATURESPERMINUTE`, `PENDINGDAYS`. Côté front,
+chemin, par exemple `https://residents.example.org`), `SIGNATURESPERMINUTE` (1 à 1 000, 10 par défaut),
+`MAILSPERHOUR` (1 à 10 000, 200 par défaut), `PENDINGDAYS` (1 à 60, 7 par défaut). Côté front,
 `PUBLIC_ADRIAMO_API_URL` désigne l'API que la page de signature appelle quand elle est servie ailleurs.

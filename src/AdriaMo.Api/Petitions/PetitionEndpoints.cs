@@ -71,6 +71,7 @@ internal static class PetitionEndpoints
             SignOutcome.NotFound => TypedResults.NotFound(),
             SignOutcome.Closed => Problem(StatusCodes.Status409Conflict, "PetitionClosed", "Cette pétition est terminée."),
             SignOutcome.MailUnavailable => Problem(StatusCodes.Status503ServiceUnavailable, "MailUnavailable", "L’envoi de mails n’est pas disponible."),
+            SignOutcome.Busy => Problem(StatusCodes.Status503ServiceUnavailable, "Busy", "Beaucoup de personnes signent en ce moment."),
             _ => Problem(StatusCodes.Status502BadGateway, "MailFailed", "Le mail n’a pas pu partir. Réessayez dans un moment."),
         };
     }
@@ -99,8 +100,10 @@ internal static class PetitionEndpoints
 
     // ---- administration ----
 
-    private static async Task<Ok<PetitionDto[]>> ListAsync(AdriaMoDbContext db, CancellationToken cancellationToken)
+    private static async Task<Ok<PetitionDto[]>> ListAsync(
+        AdriaMoDbContext db, IOptions<PetitionOptions> options, TimeProvider time, CancellationToken cancellationToken)
     {
+        await PetitionRetention.ForgetExpiredAsync(db, time.GetUtcNow(), options.Value.PendingDays, cancellationToken);
         var petitions = await db.Petitions.AsNoTracking().OrderByDescending(p => p.Id).ToListAsync(cancellationToken);
         var counts = await db.PetitionSignatures.AsNoTracking()
             .GroupBy(s => new { s.PetitionId, Confirmed = s.ConfirmedAt != null, s.Source })

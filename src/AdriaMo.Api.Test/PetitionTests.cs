@@ -166,7 +166,7 @@ public sealed partial class PetitionTests
         (await Sign(factory, petition.Id)).StatusCode.Should().Be(HttpStatusCode.Accepted);
         factory.Transport.Sent.Should().HaveCount(1, "a mail is not sent twice within two minutes");
 
-        factory.Clock.Advance(PetitionSigning.ResendDelay + TimeSpan.FromSeconds(1));
+        factory.Clock.Advance(PetitionRules.ResendDelay + TimeSpan.FromSeconds(1));
         await Sign(factory, petition.Id, firstName: "Marie-Claire");
 
         factory.Transport.Sent.Should().HaveCount(2);
@@ -252,18 +252,37 @@ public sealed partial class PetitionTests
     }
 
     [Fact]
-    public async Task When_the_receipt_cannot_leave_the_signature_still_counts_and_the_page_is_told()
+    public async Task A_server_that_refuses_the_address_is_a_mail_that_did_not_leave_whatever_its_error()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "refus");
+        factory.Transport.Failure = new FormatException("550 no such user");
+
+        (await Sign(factory, petition.Id)).StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task When_the_receipt_cannot_leave_the_signature_still_counts_and_the_link_used_again_sends_it()
     {
         await using var factory = new PetitionFactory();
         var petition = await OpenPetitionAsync(factory, "recu");
         await Sign(factory, petition.Id);
-        factory.Transport.Failing = true;
+        factory.Transport.Failure = new FormatException("550 no such user");
 
-        var response = await ConfirmAsync(factory, factory.Transport.Sent[0]);
+        var first = await ConfirmAsync(factory, factory.Transport.Sent[0]);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<ConfirmedDto>(Ct))!.ReceiptSent.Should().BeFalse();
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await first.Content.ReadFromJsonAsync<ConfirmedDto>(Ct))!.ReceiptSent.Should().BeFalse();
         (await PublishAsync(factory)).Petitions.Single().Signatures.Should().Be(1);
+
+        factory.Transport.Failure = null;
+        var second = await (await ConfirmAsync(factory, factory.Transport.Sent[0])).Content.ReadFromJsonAsync<ConfirmedDto>(Ct);
+
+        second!.ReceiptSent.Should().BeTrue("the receipt left this time");
+        factory.Transport.Sent[^1].Subject.Should().StartWith("Votre signature est enregistrée");
+        var third = await (await ConfirmAsync(factory, factory.Transport.Sent[0])).Content.ReadFromJsonAsync<ConfirmedDto>(Ct);
+        third!.ReceiptSent.Should().BeTrue();
+        factory.Transport.Sent.Should().HaveCount(2, "the confirmation link and one receipt: a third press sends nothing");
     }
 
     [Fact]
@@ -298,7 +317,7 @@ public sealed partial class PetitionTests
     {
         await using var factory = new PetitionFactory();
         var admin = await factory.AdminAsync("clot");
-        var petition = await OpenPetitionAsync(factory, admin);
+        var petition = await OpenPetitionAsync(admin);
         await Sign(factory, petition.Id, email: "un@exemple.test");
         await Sign(factory, petition.Id, email: "deux@exemple.test");
         await ConfirmAsync(factory, factory.Transport.Sent[0]);
@@ -368,7 +387,7 @@ public sealed partial class PetitionTests
     {
         await using var factory = new PetitionFactory();
         var admin = await factory.AdminAsync("papier");
-        var petition = await OpenPetitionAsync(factory, admin);
+        var petition = await OpenPetitionAsync(admin);
 
         var response = await admin.PostAsJsonAsync($"/api/v1/petitions/{petition.Id}/signatures", new { firstName = " Fatou ", lastName = "Diallo", place = "cage A, 2ᵉ" }, Ct);
 
@@ -400,7 +419,7 @@ public sealed partial class PetitionTests
     {
         await using var factory = new PetitionFactory();
         var admin = await factory.AdminAsync("liste");
-        var petition = await OpenPetitionAsync(factory, admin);
+        var petition = await OpenPetitionAsync(admin);
         await Sign(factory, petition.Id, email: "un@exemple.test");
         await ConfirmAsync(factory, factory.Transport.Sent[0]);
         var paper = (await (await admin.PostAsJsonAsync($"/api/v1/petitions/{petition.Id}/signatures", new { firstName = "Fatou", lastName = "Diallo" }, Ct))
@@ -441,7 +460,7 @@ public sealed partial class PetitionTests
     {
         await using var factory = new PetitionFactory();
         var admin = await factory.AdminAsync("attente");
-        var petition = await OpenPetitionAsync(factory, admin);
+        var petition = await OpenPetitionAsync(admin);
         await Sign(factory, petition.Id, email: "attend@exemple.test");
 
         var lines = (await admin.GetFromJsonAsync<SignatureDto[]>($"/api/v1/petitions/{petition.Id}/signatures", Ct))!;
@@ -512,6 +531,130 @@ public sealed partial class PetitionTests
         answer.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
     }
 
+    [Fact]
+    public async Task A_link_sent_again_late_in_the_delay_still_works_for_the_full_delay()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "tard");
+        await Sign(factory, petition.Id);
+        factory.Clock.Advance(TimeSpan.FromDays(6));
+        await Sign(factory, petition.Id);
+
+        factory.Clock.Advance(TimeSpan.FromDays(2));
+
+        (await ConfirmAsync(factory, factory.Transport.Sent[1])).StatusCode.Should().Be(HttpStatusCode.OK, "the new link is two days old, not eight");
+    }
+
+    [Fact]
+    public async Task Someone_who_signed_asks_again_at_once_and_no_mail_is_repeated()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "repete");
+        await Sign(factory, petition.Id);
+        await ConfirmAsync(factory, factory.Transport.Sent[0]);
+        factory.Clock.Advance(PetitionRules.ResendDelay + TimeSpan.FromSeconds(1));
+        await Sign(factory, petition.Id);
+        var count = factory.Transport.Sent.Count;
+
+        (await Sign(factory, petition.Id)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+
+        factory.Transport.Sent.Should().HaveCount(count, "the answer to a second request is not repeated within the delay");
+    }
+
+    [Fact]
+    public async Task The_petitions_send_no_more_than_the_mails_an_hour_allows_whoever_asks()
+    {
+        await using var factory = new PetitionFactory(mailsPerHour: 2);
+        var petition = await OpenPetitionAsync(factory, "plafond");
+
+        (await Sign(factory, petition.Id, email: "a@exemple.test")).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await Sign(factory, petition.Id, email: "b@exemple.test")).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var refused = await Sign(factory, petition.Id, email: "c@exemple.test");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await refused.Content.ReadAsStringAsync(Ct)).Should().Contain("Busy");
+        factory.Transport.Sent.Should().HaveCount(2);
+        (await Stored(factory)).Should().HaveCount(2, "the refused request made nothing");
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(61));
+        (await Sign(factory, petition.Id, email: "c@exemple.test")).StatusCode.Should().Be(HttpStatusCode.Accepted);
+    }
+
+    [Fact]
+    public async Task Two_requests_at_once_for_the_same_address_make_one_signature_and_both_are_answered()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "ensemble");
+
+        var answers = await Task.WhenAll(Sign(factory, petition.Id), Sign(factory, petition.Id));
+
+        answers.Select(a => a.StatusCode).Should().AllBeEquivalentTo(HttpStatusCode.Accepted);
+        (await Stored(factory)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task The_confirmation_and_the_withdrawal_ask_for_a_new_publication_of_the_count()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "publie-seul");
+        await Sign(factory, petition.Id);
+
+        await ConfirmAsync(factory, factory.Transport.Sent[0]);
+        await WaitForPublishedCountAsync(factory, 1);
+
+        var token = WithdrawLink().Match(factory.Transport.Sent[^1].Body).Groups[1].Value;
+        await factory.Client().PostAsJsonAsync("/api/v1/public/petitions/withdraw", new { token }, Ct);
+        await WaitForPublishedCountAsync(factory, 0);
+    }
+
+    [Fact]
+    public async Task Opening_closing_and_the_paper_list_ask_for_a_new_publication_as_well()
+    {
+        await using var factory = new PetitionFactory();
+        var admin = await factory.AdminAsync("publie-admin");
+        var petition = await OpenPetitionAsync(admin);
+        await WaitForPublishedCountAsync(factory, 0);
+
+        var paper = (await (await admin.PostAsJsonAsync($"/api/v1/petitions/{petition.Id}/signatures", new { firstName = "Fatou", lastName = "Diallo" }, Ct))
+            .Content.ReadFromJsonAsync<SignatureDto>(Ct))!;
+        await WaitForPublishedCountAsync(factory, 1);
+
+        await admin.DeleteAsync($"/api/v1/petitions/{petition.Id}/signatures/{paper.Id}", Ct);
+        await WaitForPublishedCountAsync(factory, 0);
+
+        await PostAsync<PetitionDto>(admin, $"/api/v1/petitions/{petition.Id}/close");
+        await WaitForPublishedStatusAsync(factory, "closed");
+    }
+
+    [Fact]
+    public async Task The_administration_clears_the_signatures_nobody_confirmed_when_it_looks_at_the_petitions()
+    {
+        await using var factory = new PetitionFactory();
+        var admin = await factory.AdminAsync("menage-admin");
+        var petition = await OpenPetitionAsync(admin);
+        await Sign(factory, petition.Id);
+        factory.Clock.Advance(TimeSpan.FromDays(8));
+
+        var listed = (await admin.GetFromJsonAsync<PetitionDto[]>("/api/v1/petitions", Ct))!;
+
+        listed.Single().Pending.Should().Be(0);
+        (await Stored(factory)).Should().BeEmpty("a closed petition would otherwise keep them for ever");
+    }
+
+    [Fact]
+    public async Task The_confirmation_and_the_withdrawal_are_limited_like_the_request_to_sign()
+    {
+        await using var factory = new PetitionFactory(perMinute: 2);
+        await OpenPetitionAsync(factory, "limite-liens");
+        var client = factory.Client();
+
+        (await client.PostAsJsonAsync("/api/v1/public/petitions/confirm", new { token = "inconnu-1" }, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/v1/public/petitions/withdraw", new { token = "inconnu-2" }, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await client.PostAsJsonAsync("/api/v1/public/petitions/confirm", new { token = "inconnu-3" }, Ct)).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await client.PostAsJsonAsync("/api/v1/public/petitions/withdraw", new { token = "inconnu-4" }, Ct)).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
     // ---- helpers ----
 
     private static Task<HttpResponseMessage> Sign(
@@ -525,11 +668,10 @@ public sealed partial class PetitionTests
         PostAsync<PetitionDto>(admin, "/api/v1/petitions", new { title = "Un ascenseur qui marche", text = "Nous demandons sa réparation avant l’hiver." });
 
     private static async Task<PetitionDto> OpenPetitionAsync(PetitionFactory factory, string userName) =>
-        await OpenPetitionAsync(factory, await factory.AdminAsync(userName));
+        await OpenPetitionAsync(await factory.AdminAsync(userName));
 
-    private static async Task<PetitionDto> OpenPetitionAsync(PetitionFactory factory, HttpClient admin)
+    private static async Task<PetitionDto> OpenPetitionAsync(HttpClient admin)
     {
-        _ = factory;
         var draft = await CreateAsync(admin);
         return await PostAsync<PetitionDto>(admin, $"/api/v1/petitions/{draft.Id}/open");
     }
@@ -539,6 +681,34 @@ public sealed partial class PetitionTests
         var response = body is null ? await client.PostAsync(url, null, Ct) : await client.PostAsJsonAsync(url, body, Ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<T>(Ct))!;
+    }
+
+    /// <summary>Waits for the publication the application asks for by itself (the test calls nothing), then reads the file.</summary>
+    private static async Task WaitForPublishedCountAsync(PetitionFactory factory, int signatures) =>
+        await WaitForSnapshotAsync(factory, p => p.Count == 0 ? signatures == 0 : p.Single().Signatures == signatures, $"{signatures} signature(s)");
+
+    private static async Task WaitForPublishedStatusAsync(PetitionFactory factory, string status) =>
+        await WaitForSnapshotAsync(factory, p => p.Count == 1 && p.Single().Status == status, status);
+
+    private static async Task WaitForSnapshotAsync(PetitionFactory factory, Func<IReadOnlyList<PublicPetition>, bool> isExpected, string what)
+    {
+        var file = Path.Join(factory.PublishFolder, SnapshotPublisher.SnapshotFile);
+        for (var i = 0; i < 200; i++)
+        {
+            if (File.Exists(file))
+            {
+                var snapshot = System.Text.Json.JsonSerializer.Deserialize<PublicSnapshot>(
+                    await File.ReadAllTextAsync(file, Ct), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+                if (isExpected(snapshot.Petitions))
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.Fail($"The snapshot never showed {what}: the publication was not asked for.");
     }
 
     private static Task<PublicSnapshot> PublishAsync(PetitionFactory factory) =>
@@ -569,13 +739,19 @@ public sealed partial class PetitionTests
     {
         public List<OutgoingMail> Sent { get; } = [];
 
-        public bool Failing { get; set; }
+        /// <summary>What the server does with the next mails: an exception, as an unreachable or a refusing server would.</summary>
+        public Exception? Failure { get; set; }
+
+        public bool Failing
+        {
+            set => Failure = value ? new IOException("unreachable") : null;
+        }
 
         public Task SendAsync(OutgoingMail mail, CancellationToken cancellationToken)
         {
-            if (Failing)
+            if (Failure is { } failure)
             {
-                throw new IOException("unreachable");
+                throw failure;
             }
 
             Sent.Add(mail);
@@ -584,7 +760,7 @@ public sealed partial class PetitionTests
     }
 
     /// <summary>Thursday 3 December 2026, a mail server set up (or not), and a transport that keeps what it is given.</summary>
-    private sealed class PetitionFactory(bool configured = true, int perMinute = 1000, string? origin = null) : AdriaMoFactory
+    private sealed class PetitionFactory(bool configured = true, int perMinute = 1000, string? origin = null, int mailsPerHour = 1000) : AdriaMoFactory
     {
         public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 3, 14, 0, 0, TimeSpan.Zero));
 
@@ -597,6 +773,7 @@ public sealed partial class PetitionTests
                 var settings = new Dictionary<string, string?>
                 {
                     ["Petitions:SignaturesPerMinute"] = perMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["Petitions:MailsPerHour"] = mailsPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 };
                 if (configured)
                 {

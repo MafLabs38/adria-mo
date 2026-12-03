@@ -19,6 +19,8 @@ public sealed class PetitionSettingsTests
     [Theory]
     [InlineData("Petitions:SignaturesPerMinute", "0")]
     [InlineData("Petitions:SignaturesPerMinute", "5000")]
+    [InlineData("Petitions:MailsPerHour", "0")]
+    [InlineData("Petitions:MailsPerHour", "20000")]
     [InlineData("Petitions:PendingDays", "0")]
     [InlineData("Petitions:PendingDays", "400")]
     public void A_limit_out_of_range_is_refused(string key, string value) =>
@@ -31,6 +33,7 @@ public sealed class PetitionSettingsTests
 
         settings.PublicOriginOrNull.Should().BeNull();
         settings.SignaturesPerMinute.Should().Be(10);
+        settings.MailsPerHour.Should().Be(200);
         settings.PendingDays.Should().Be(7);
     }
 

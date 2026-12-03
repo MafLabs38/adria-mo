@@ -60,17 +60,23 @@ public sealed class PetitionRulesTests
     [InlineData("Ali2")]
     [InlineData("ali@exemple.test")]
     [InlineData("Visitez http://spam.test")]
+    [InlineData("www.piege.fr")]
+    [InlineData("piege.fr/compte")]
+    [InlineData("compte.piege")]
     public void A_name_that_looks_like_a_robot_or_a_mistake_is_refused(string name)
     {
         var check = PetitionRules.CheckSignature(name, "Ben", "ali@exemple.test", null, emailRequired: true);
         check.Errors["firstName"].Should().Equal("Invalid");
     }
 
-    [Fact]
-    public void A_name_with_an_apostrophe_a_hyphen_or_an_accent_is_taken()
-    {
-        PetitionRules.CheckSignature("Jean-Éric", "N'Diaye", "j@exemple.test", null, emailRequired: true).Errors.Should().BeEmpty();
-    }
+    [Theory]
+    [InlineData("Jean-Éric", "N'Diaye")]
+    [InlineData("Marie-Claire", "de la Fontaine")]
+    [InlineData("J.-P.", "Dupont")]
+    [InlineData("J.P.", "Dupont")]
+    [InlineData("Anne", "St. Jean")]
+    public void A_name_with_an_apostrophe_a_hyphen_an_accent_or_an_initial_is_taken(string first, string last) =>
+        PetitionRules.CheckSignature(first, last, "j@exemple.test", null, emailRequired: true).Errors.Should().BeEmpty();
 
     [Fact]
     public void Names_and_place_have_a_limit()
@@ -123,6 +129,30 @@ public sealed class PetitionRulesTests
     [InlineData(PetitionStatus.Closed, PetitionStatus.Open, false)]
     public void A_petition_goes_from_written_to_open_to_over_and_never_back(PetitionStatus from, PetitionStatus to, bool allowed) =>
         PetitionRules.CanMove(from, to).Should().Be(allowed);
+
+    [Fact]
+    public void A_mail_may_leave_again_only_after_the_resend_delay()
+    {
+        PetitionRules.MaySendAgain(null, At).Should().BeTrue("none has left");
+        PetitionRules.MaySendAgain(At.AddSeconds(-119), At).Should().BeFalse();
+        PetitionRules.MaySendAgain(At.AddSeconds(-120), At).Should().BeTrue();
+    }
+
+    [Fact]
+    public void An_unconfirmed_signature_is_forgotten_when_its_last_link_is_older_than_the_delay()
+    {
+        PetitionRules.IsExpired(At.AddDays(-7), At, 7).Should().BeFalse("exactly seven days: the link still works");
+        PetitionRules.IsExpired(At.AddDays(-7).AddSeconds(-1), At, 7).Should().BeTrue();
+        PetitionRules.IsExpired(At.AddDays(-1), At, 7).Should().BeFalse();
+        PetitionRules.ExpiryLimit(At, 7).Should().Be(At.AddDays(-7));
+    }
+
+    [Theory]
+    [InlineData(PetitionStatus.Draft, false)]
+    [InlineData(PetitionStatus.Open, true)]
+    [InlineData(PetitionStatus.Closed, false)]
+    public void Only_an_open_petition_takes_signatures(PetitionStatus status, bool open) =>
+        PetitionRules.IsOpenForSignatures(status).Should().Be(open);
 
     [Fact]
     public void A_token_is_long_unique_and_safe_in_a_link()

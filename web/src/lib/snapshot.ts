@@ -54,7 +54,7 @@ export interface Snapshot {
 }
 
 /** The format this page reads; a newer one is refused rather than shown wrong. */
-export const SNAPSHOT_VERSION = 2;
+export const SNAPSHOT_VERSION = 1;
 
 /** The folder of the published data, from the build setting, else `data/` under the base path. */
 export function dataUrl(base: string, configured: string | undefined): string {
@@ -84,11 +84,12 @@ export function parseSnapshot(json: unknown): Snapshot {
     typeof publishedAt !== 'string' ||
     typeof timeZone !== 'string' ||
     !Array.isArray(constats) ||
-    !Array.isArray(petitions)
+    (petitions !== undefined && !Array.isArray(petitions))
   ) {
     throw new TypeError('Incomplete snapshot.');
   }
-  for (const petition of petitions) {
+  // A snapshot published before the petitions existed has no such list: it reads as "no petition".
+  for (const petition of petitions ?? []) {
     if (
       !isObject(petition) ||
       typeof petition['id'] !== 'number' ||
@@ -111,7 +112,7 @@ export function parseSnapshot(json: unknown): Snapshot {
       throw new TypeError('Incomplete constat in the snapshot.');
     }
   }
-  return json as unknown as Snapshot;
+  return { ...(json as unknown as Snapshot), petitions: (petitions ?? []) as PublicPetition[] };
 }
 
 /** The first photo of a constat, for its card. */

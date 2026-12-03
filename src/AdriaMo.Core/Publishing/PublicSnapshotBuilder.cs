@@ -7,7 +7,7 @@ namespace AdriaMo.Core.Publishing;
 public static class PublicSnapshotBuilder
 {
     /// <summary>The version of the published format.</summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 1;
 
     /// <summary>The folder of the published photos, relative to the snapshot.</summary>
     public const string PhotoFolder = "photos";

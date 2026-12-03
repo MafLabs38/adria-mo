@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type SyntheticEvent } from 'react';
-import { Api, apiUrl, ApiError } from '../../lib/api';
+import { Api, ApiError } from '../../lib/api';
 import { formatDate } from '../../lib/labels';
 import {
   askToSign,
@@ -20,7 +20,7 @@ import { useSnapshot } from './useSnapshot';
 
 interface Props {
   data: string;
-  /** The address of the back end's API, or empty for the same address (`/api/v1`). */
+  /** The address of the back end's API, already resolved by the page. */
   api: string;
   /** The address of the list of constats, for the way back. */
   list: string;
@@ -306,7 +306,7 @@ function ConfirmView({ link, petition, api }: Readonly<{ link: MailLink; petitio
 
 export default function PetitionPage({ data, api, list }: Readonly<Props>) {
   const state = useSnapshot(data);
-  const [client] = useState(() => new Api(apiUrl(api || undefined)));
+  const [client] = useState(() => new Api(api));
   const [id] = useState(readId);
   const link = readMailLink(useHash());
 

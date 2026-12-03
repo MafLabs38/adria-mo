@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using AdriaMo.Core.Mails;
 
 namespace AdriaMo.Core.Petitions;
@@ -42,7 +43,7 @@ public sealed record SignedLine(string Reference, string FirstName, string LastN
 /// What a petition must hold and what proves it (spec §14): the checks of a petition and of a signature, and the fingerprints
 /// that show the text signed and the list handed over have not changed.
 /// </summary>
-public static class PetitionRules
+public static partial class PetitionRules
 {
     /// <summary>The longest title, in characters.</summary>
     public const int TitleMaxLength = 120;
@@ -58,6 +59,10 @@ public static class PetitionRules
 
     /// <summary>The longest address, in characters.</summary>
     public const int EmailMaxLength = 254;
+
+    /// <summary>How long a signer waits before another mail leaves for the same signature (a signer who presses twice, or a
+    /// robot, must not make a flood of mails).</summary>
+    public static readonly TimeSpan ResendDelay = TimeSpan.FromMinutes(2);
 
     /// <summary>Checks a petition.</summary>
     /// <param name="title">The title.</param>
@@ -82,8 +87,8 @@ public static class PetitionRules
     public static SignatureCheck CheckSignature(string? firstName, string? lastName, string? email, string? place, bool emailRequired)
     {
         var errors = new Dictionary<string, string[]>();
-        var first = CleanName(firstName);
-        var last = CleanName(lastName);
+        var first = Clean(firstName);
+        var last = Clean(lastName);
         CheckName(errors, "firstName", first);
         CheckName(errors, "lastName", last);
 
@@ -117,11 +122,6 @@ public static class PetitionRules
 
         return new SignatureCheck(errors, first, last, normalEmail, cleanPlace.Length == 0 ? null : cleanPlace);
     }
-
-    /// <summary>Trims a name and collapses its inner spaces.</summary>
-    /// <param name="name">The name as typed.</param>
-    /// <returns>The name, never <c>null</c>.</returns>
-    public static string CleanName(string? name) => Clean(name);
 
     /// <summary>The fingerprint of the text a petition asks people to sign: SHA-256 of the title and the text, line endings and
     /// outer spaces left out, as lower-case hexadecimal.</summary>
@@ -157,6 +157,30 @@ public static class PetitionRules
     public static string Reference(int petitionId, int signatureId) =>
         string.Create(CultureInfo.InvariantCulture, $"P{petitionId}-{signatureId:D4}");
 
+    /// <summary>Whether a mail may leave again for a signature whose last mail left at a given time.</summary>
+    /// <param name="lastSent">When its last mail left, or <c>null</c> when none has.</param>
+    /// <param name="now">The instant now.</param>
+    /// <returns>Whether it may.</returns>
+    public static bool MaySendAgain(DateTimeOffset? lastSent, DateTimeOffset now) => lastSent is not { } sent || now - sent >= ResendDelay;
+
+    /// <summary>Whether a signature that nobody confirmed is forgotten: its link, the last one sent, is too old.</summary>
+    /// <param name="linkSentAt">When its confirmation link last left, or, if none did, when the signature was asked.</param>
+    /// <param name="now">The instant now.</param>
+    /// <param name="pendingDays">How many days a link works.</param>
+    /// <returns>Whether it is forgotten.</returns>
+    public static bool IsExpired(DateTimeOffset linkSentAt, DateTimeOffset now, int pendingDays) => linkSentAt < ExpiryLimit(now, pendingDays);
+
+    /// <summary>The instant before which an unconfirmed signature, by the date of its link, is forgotten.</summary>
+    /// <param name="now">The instant now.</param>
+    /// <param name="pendingDays">How many days a link works.</param>
+    /// <returns>The limit.</returns>
+    public static DateTimeOffset ExpiryLimit(DateTimeOffset now, int pendingDays) => now - TimeSpan.FromDays(pendingDays);
+
+    /// <summary>Whether a petition takes signatures and confirmations: only an open one does.</summary>
+    /// <param name="status">Where the petition is.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool IsOpenForSignatures(PetitionStatus status) => status == PetitionStatus.Open;
+
     /// <summary>Whether the petition moves from one status to another: written, then open, then over.</summary>
     /// <param name="from">The status now.</param>
     /// <param name="to">The status wanted.</param>
@@ -187,12 +211,24 @@ public static class PetitionRules
         {
             errors[field] = ["TooLong"];
         }
-        else if (name.Any(char.IsDigit) || name.Contains('@', StringComparison.Ordinal) || name.Contains("http", StringComparison.OrdinalIgnoreCase))
+        else if (name.Any(char.IsDigit) || LooksLikeALink(name))
         {
-            // A name with a digit, an address or a link is a robot's, or a mistake the signer wants to see.
+            // A name with a digit, an address or a link is a robot's, or a mistake the signer wants to see: the name is written
+            // into a mail from the building's sender, where a link would be clickable.
             errors[field] = ["Invalid"];
         }
     }
+
+    private static bool LooksLikeALink(string name) =>
+        name.Contains('@', StringComparison.Ordinal)
+        || name.Contains('/', StringComparison.Ordinal)
+        || name.Contains('\\', StringComparison.Ordinal)
+        || name.Contains("http", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("www", StringComparison.OrdinalIgnoreCase)
+        || DomainLike().IsMatch(name);
+
+    [GeneratedRegex(@"\p{L}\.\p{L}{2,}")]
+    private static partial Regex DomainLike();
 
     private static string Clean(string? text)
     {

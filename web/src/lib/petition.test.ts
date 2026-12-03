@@ -80,6 +80,12 @@ describe('problemMessage', () => {
     expect(problemMessage(new ApiError(status, {}, 'x'))).toContain(part);
   });
 
+  it('tells a busy server from a mail that is not set up', () => {
+    const busy = problemMessage(new ApiError(503, { '': ['Busy'] }, 'x'));
+    expect(busy).toContain('en ce moment');
+    expect(problemMessage(new ApiError(503, { '': ['MailUnavailable'] }, 'x'))).not.toBe(busy);
+  });
+
   it('tells that nothing is recorded when the server does not answer', () => {
     expect(problemMessage(new TypeError('Failed to fetch'))).toContain('Rien n’est enregistré');
     expect(problemMessage(new ApiError(500, {}, 'x'))).toContain('Rien n’est enregistré');

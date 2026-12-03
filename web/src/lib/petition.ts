@@ -89,6 +89,9 @@ export function problemMessage(error: unknown): string {
       case 429:
         return 'Vous avez essayé trop de fois. Attendez une minute, puis recommencez.';
       case 503:
+        if (error.codes['']?.includes('Busy')) {
+          return 'Beaucoup de personnes signent en ce moment. Réessayez dans une heure, ou signez sur papier auprès des administrateurs.';
+        }
         return 'La signature par mail ne marche pas pour l’instant. Vous pouvez signer sur papier auprès des administrateurs.';
       case 502:
         return 'Le mail n’a pas pu partir. Réessayez dans un moment.';
