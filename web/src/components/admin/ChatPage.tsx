@@ -50,8 +50,13 @@ export default function ChatPage({ api, timeZone, onRead }: Readonly<Props>) {
 
   const markAsRead = useCallback(() => {
     if (newest.current > readUpTo.current && document.visibilityState === 'visible') {
-      readUpTo.current = newest.current;
-      markRead(api, newest.current).then(onRead, setError);
+      const [before, upTo] = [readUpTo.current, newest.current];
+      readUpTo.current = upTo;
+      markRead(api, upTo).then(onRead, (failure: unknown) => {
+        // Not read after all: the next look tries again.
+        readUpTo.current = Math.min(readUpTo.current, before);
+        setError(failure);
+      });
     }
   }, [api, onRead]);
 
@@ -155,7 +160,7 @@ function Fragment({
       {isFirstNew ? (
         <li className="flex items-center gap-2 text-sm font-semibold text-accent-700" aria-label="Nouveaux messages">
           <span className="h-px flex-1 bg-accent-400" />
-          Nouveaux messages
+          <span>Nouveaux messages</span>
           <span className="h-px flex-1 bg-accent-400" />
         </li>
       ) : null}

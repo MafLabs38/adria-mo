@@ -120,7 +120,13 @@ describe('the calls', () => {
     expect(await loadState(state.api)).toEqual({ unread: 2, lastReadMessageId: 3 });
     expect(state.calls[0]?.url).toBe('/api/v1/chat/state');
 
-    const settings = fakeApi({ reminderMinutes: null, email: null, mailAvailable: true, delays: [15, 60, 240] });
+    const settings = fakeApi({
+      reminderMinutes: null,
+      email: null,
+      mailAvailable: true,
+      delays: [15, 60, 240],
+      reminderError: null,
+    });
     expect((await loadSettings(settings.api)).delays).toEqual([15, 60, 240]);
     await saveSettings(settings.api, 60, 'eric@exemple.test');
     expect(settings.calls[1]).toEqual({

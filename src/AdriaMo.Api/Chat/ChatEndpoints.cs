@@ -27,7 +27,8 @@ internal sealed record ChatState(int Unread, int LastReadMessageId);
 /// <param name="Email">The address the reminder goes to, or <c>null</c>.</param>
 /// <param name="MailAvailable">Whether the server can send mail at all.</param>
 /// <param name="Delays">The delays that may be chosen, in minutes.</param>
-internal sealed record ChatSettings(int? ReminderMinutes, string? Email, bool MailAvailable, IReadOnlyList<int> Delays);
+/// <param name="ReminderError">Why the last reminder did not leave, or <c>null</c> when it left or none was tried.</param>
+internal sealed record ChatSettings(int? ReminderMinutes, string? Email, bool MailAvailable, IReadOnlyList<int> Delays, string? ReminderError);
 
 /// <summary>A message to send.</summary>
 /// <param name="Text">The text.</param>
@@ -159,7 +160,7 @@ internal static class ChatEndpoints
     }
 
     private static ChatSettings SettingsOf(ChatMember? member, MailOptions mail) =>
-        new(member?.ReminderMinutes, member?.ReminderEmail, mail.IsConfigured, ChatRules.ReminderDelays);
+        new(member?.ReminderMinutes, member?.ReminderEmail, mail.IsConfigured, ChatRules.ReminderDelays, member?.ReminderError);
 
     /// <summary>The row of an administrator, created the first time they use the thread.</summary>
     private static async Task<ChatMember> MemberAsync(AdriaMoDbContext db, string userId, CancellationToken cancellationToken)

@@ -28,6 +28,8 @@ export interface ChatSettings {
   email: string | null;
   mailAvailable: boolean;
   delays: number[];
+  /** Why the last reminder did not leave; `null` when it left or none was tried. */
+  reminderError: string | null;
 }
 
 export function loadMessages(api: Api, after: number): Promise<ChatMessage[]> {

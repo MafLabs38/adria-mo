@@ -25,6 +25,9 @@ public static class ChatRules
     /// <summary>The longest address, in characters.</summary>
     public const int EmailMaxLength = 254;
 
+    /// <summary>The longest text kept of why a reminder did not leave.</summary>
+    public const int ReminderErrorMaxLength = 80;
+
     /// <summary>The delays, in minutes, an administrator may choose before the reminder mail: a quarter of an hour, an hour, four hours.</summary>
     public static IReadOnlyList<int> ReminderDelays { get; } = [15, 60, 240];
 

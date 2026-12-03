@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AdriaMo.Api.Data.Migrations
 {
     [DbContext(typeof(AdriaMoDbContext))]
-    [Migration("20261203185151_Chat")]
+    [Migration("20261203191614_Chat")]
     partial class Chat
     {
         /// <inheritdoc />
@@ -104,6 +104,10 @@ namespace AdriaMo.Api.Data.Migrations
 
                     b.Property<string>("ReminderEmail")
                         .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReminderError")
+                        .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("ReminderMinutes")

@@ -103,6 +103,10 @@ namespace AdriaMo.Api.Data.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ReminderError")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("ReminderMinutes")
                         .HasColumnType("INTEGER");
 

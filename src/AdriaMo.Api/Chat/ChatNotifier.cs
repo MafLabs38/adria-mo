@@ -55,14 +55,23 @@ internal sealed partial class ChatNotifier(
 
         try
         {
-            await using var scope = services.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AdriaMoDbContext>();
-            var members = await db.ChatMembers.Where(m => m.ReminderMinutes != null && m.ReminderEmail != null).ToListAsync(cancellationToken);
-            foreach (var member in members)
+            string[] ids;
+            await using (var scope = services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AdriaMoDbContext>();
+                ids = await db.ChatMembers.AsNoTracking()
+                    .Where(m => m.ReminderMinutes != null && m.ReminderEmail != null)
+                    .Select(m => m.UserId)
+                    .ToArrayAsync(cancellationToken);
+            }
+
+            foreach (var id in ids)
             {
                 try
                 {
-                    await RemindAsync(db, settings, member, cancellationToken);
+                    // One scope per administrator: a failure on one row must not follow the next into the same context.
+                    await using var scope = services.CreateAsyncScope();
+                    await RemindAsync(scope.ServiceProvider.GetRequiredService<AdriaMoDbContext>(), settings, id, cancellationToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
@@ -76,8 +85,18 @@ internal sealed partial class ChatNotifier(
         }
     }
 
-    private async Task RemindAsync(AdriaMoDbContext db, MailOptions settings, ChatMember member, CancellationToken cancellationToken)
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Whatever the mail server answers, the failure is kept to be shown, and nothing else stops.")]
+    private async Task RemindAsync(AdriaMoDbContext db, MailOptions settings, string userId, CancellationToken cancellationToken)
     {
+        var member = await db.ChatMembers.FirstOrDefaultAsync(m => m.UserId == userId, cancellationToken);
+        if (member is not { ReminderMinutes: { } minutes, ReminderEmail: { } address })
+        {
+            return;
+        }
+
         var unread = await (from m in db.ChatMessages.AsNoTracking()
                             join u in db.Users on m.AuthorId equals u.Id
                             where m.Id > member.LastReadMessageId && m.AuthorId != member.UserId
@@ -88,15 +107,27 @@ internal sealed partial class ChatNotifier(
         }
 
         var now = time.GetUtcNow();
-        if (!ChatRules.ReminderDue(unread.Min(m => m.CreatedAt), member.LastRemindedAt, now, member.ReminderMinutes))
+        if (!ChatRules.ReminderDue(unread.Min(m => m.CreatedAt), member.LastRemindedAt, now, minutes))
         {
             return;
         }
 
-        var authors = unread.Select(m => m.UserName ?? "").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        await transport.SendAsync(Compose(settings, member.ReminderEmail!, unread.Count, authors, member.ReminderMinutes!.Value), cancellationToken);
+        // The try is counted before the mail leaves: if the database cannot keep it, nothing is sent, and a mail that does not
+        // leave is not tried again for the same run of unread messages (a refused address would be tried every minute).
         member.LastRemindedAt = now;
+        member.ReminderError = null;
         await db.SaveChangesAsync(cancellationToken);
+        var authors = unread.Select(m => m.UserName ?? "").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        try
+        {
+            await transport.SendAsync(Compose(settings, address, unread.Count, authors, minutes), cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            member.ReminderError = exception.Message.Length > ChatRules.ReminderErrorMaxLength ? exception.Message[..ChatRules.ReminderErrorMaxLength] : exception.Message;
+            await db.SaveChangesAsync(cancellationToken);
+            LogReminderFailed(logger, exception);
+        }
     }
 
     /// <summary>Writes the reminder.</summary>
@@ -137,6 +168,6 @@ internal sealed partial class ChatNotifier(
     [LoggerMessage(Level = LogLevel.Error, Message = "The messaging notifier could not look at the unread messages; it tries again in a minute.")]
     private static partial void LogTickFailed(ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "A reminder of the messaging could not be sent; it tries again in a minute.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "A reminder of the messaging could not be sent; it is not tried again for the same unread messages.")]
     private static partial void LogReminderFailed(ILogger logger, Exception exception);
 }

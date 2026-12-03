@@ -18,7 +18,8 @@ namespace AdriaMo.Api.Data.Migrations
                     LastReadMessageId = table.Column<int>(type: "INTEGER", nullable: false),
                     ReminderMinutes = table.Column<int>(type: "INTEGER", nullable: true),
                     ReminderEmail = table.Column<string>(type: "TEXT", maxLength: 254, nullable: true),
-                    LastRemindedAt = table.Column<long>(type: "INTEGER", nullable: true)
+                    LastRemindedAt = table.Column<long>(type: "INTEGER", nullable: true),
+                    ReminderError = table.Column<string>(type: "TEXT", maxLength: 80, nullable: true)
                 },
                 constraints: table =>
                 {

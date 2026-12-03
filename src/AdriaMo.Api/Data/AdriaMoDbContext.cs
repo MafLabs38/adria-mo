@@ -153,6 +153,7 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
             member.HasKey(m => m.UserId);
             member.Property(m => m.UserId).HasMaxLength(450);
             member.Property(m => m.ReminderEmail).HasMaxLength(ChatRules.EmailMaxLength);
+            member.Property(m => m.ReminderError).HasMaxLength(ChatRules.ReminderErrorMaxLength);
             member.HasOne<AdriaMoUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 

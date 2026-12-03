@@ -31,6 +31,9 @@ internal sealed class ChatMember
     /// <summary>The address the reminder goes to: accounts have none of their own.</summary>
     public string? ReminderEmail { get; set; }
 
-    /// <summary>When the last reminder was sent.</summary>
+    /// <summary>When the last reminder was tried: once for a run of unread messages, whether it left or not.</summary>
     public DateTimeOffset? LastRemindedAt { get; set; }
+
+    /// <summary>Why the last reminder did not leave, for the administrator to see; <c>null</c> when it left.</summary>
+    public string? ReminderError { get; set; }
 }

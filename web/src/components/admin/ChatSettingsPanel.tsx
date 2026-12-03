@@ -40,6 +40,12 @@ export default function ChatSettingsPanel({ api }: Readonly<{ api: Api }>) {
         </p>
       ) : null}
       <ErrorMessage error={error} />
+      {settings?.reminderError ? (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-900">
+          Le dernier rappel n’a pas pu partir ({settings.reminderError}). Il ne sera pas renvoyé pour les mêmes messages
+          : vérifiez votre adresse.
+        </p>
+      ) : null}
       {settings === null ? null : (
         <form onSubmit={save} className="space-y-3">
           <div>

@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using AdriaMo.Api.Chat;
+using AdriaMo.Api.Data;
 using AdriaMo.Api.Mails;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
@@ -214,7 +216,7 @@ public sealed class ChatTests
     }
 
     [Fact]
-    public async Task A_refused_address_does_not_stop_the_reminders_of_the_others_and_is_tried_again()
+    public async Task A_refused_address_is_not_tried_again_for_the_same_messages_does_not_stop_the_others_and_is_shown()
     {
         await using var factory = new ChatFactory();
         var eric = await factory.AdminAsync("eric");
@@ -232,10 +234,46 @@ public sealed class ChatTests
 
         await notifier.TickAsync(Ct);
         factory.Transport.Sent.Select(m => m.To[0]).Should().Equal("paul@exemple.test");
+        (await marie.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().NotBeNullOrEmpty();
+        (await paul.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().BeNull();
 
         factory.Transport.RefusedAddress = null;
+        factory.Clock.Advance(TimeSpan.FromMinutes(1));
         await notifier.TickAsync(Ct);
-        factory.Transport.Sent.Select(m => m.To[0]).Should().Equal("paul@exemple.test", "marie@exemple.test");
+        factory.Transport.Sent.Select(m => m.To[0]).Should().Equal("paul@exemple.test"); // marie is not tried again for the same messages
+
+        // Reading, then new messages: a new run, and this time it leaves and the failure is forgotten.
+        (await marie.PostAsJsonAsync("/api/v1/chat/read", new { upTo = 9999 }, Ct)).EnsureSuccessStatusCode();
+        await Send(eric, "encore");
+        factory.Clock.Advance(TimeSpan.FromMinutes(20));
+        await notifier.TickAsync(Ct);
+        factory.Transport.Sent.Select(m => m.To[0]).Should().Contain("marie@exemple.test");
+        (await marie.GetFromJsonAsync<SettingsDto>("/api/v1/chat/settings", Ct))!.ReminderError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_thread_shows_the_newest_messages_in_order_and_the_following_ones_come_after()
+    {
+        await using var factory = new ChatFactory();
+        var eric = await factory.AdminAsync("eric");
+        await Send(eric, "premier");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AdriaMoDbContext>();
+            var author = await db.ChatMessages.Select(m => m.AuthorId).FirstAsync(Ct);
+            db.ChatMessages.AddRange(Enumerable.Range(2, ChatEndpoints.PageSize).Select(n =>
+                new ChatMessage { AuthorId = author, Text = $"message {n}", CreatedAt = factory.Clock.GetUtcNow() }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var page = await Messages(eric);
+
+        page.Should().HaveCount(ChatEndpoints.PageSize);
+        page.Select(m => m.Text).First().Should().Be("message 2", "the oldest message has gone out of the page");
+        page.Select(m => m.Text).Last().Should().Be($"message {ChatEndpoints.PageSize + 1}");
+        page.Select(m => m.Id).Should().BeInAscendingOrder();
+        await Send(eric, "dernier");
+        (await eric.GetFromJsonAsync<MessageDto[]>($"/api/v1/chat/messages?after={page[^1].Id}", Ct))!.Select(m => m.Text).Should().Equal("dernier");
     }
 
     private static Task<HttpResponseMessage> Send(HttpClient client, string text) =>
@@ -251,7 +289,7 @@ public sealed class ChatTests
 
     private sealed record StateDto(int Unread, int LastReadMessageId);
 
-    private sealed record SettingsDto(int? ReminderMinutes, string? Email, bool MailAvailable, int[] Delays);
+    private sealed record SettingsDto(int? ReminderMinutes, string? Email, bool MailAvailable, int[] Delays, string? ReminderError);
 
     private sealed class RecordingTransport : IMailTransport
     {

@@ -265,7 +265,7 @@ Règles :
   `USERNAME` et `PASSWORDFILE` (ensemble : le mot de passe est lu dans un **fichier monté**, comme Mailarr),
   `FROMNAME`, `PUBLICURL` (l'adresse de la page publique, sans `/` final, en http ou https : sans elle, aucun
   lien dans les mails ; une valeur invalide empêche le démarrage), `ADMINURL` (l'adresse de l'administration,
-  même forme : le lien du mail de rappel de la messagerie, § 15), `MAXPHOTOS` (10 par défaut) et
+  même forme, chemin de l'administration compris : le lien du mail de rappel de la messagerie, § 15), `MAXPHOTOS` (10 par défaut) et
   `MAXPHOTOMEGABYTES` (15 par défaut, de 1 à 25). Sans SMTP réglé, l'administration le dit et rien ne part.
 - **Historique** : chaque envoi (planifié ou immédiat), réussi ou non, est journalisé avec la date, l'objet,
   le nombre de destinataires et de photos et les constats cités. L'inscription dans l'historique de chaque
@@ -649,7 +649,9 @@ publié, et la page publique n'en sait rien (§ 10.2).
   l'attendent et de la part de qui, **jamais ce qu'ils disent**, avec le lien de la page quand `ADMINURL`
   est réglé. **Un seul mail par série de messages non lus** : il n'en repart un autre qu'après lecture,
   puis de nouveaux messages. Il part par le même serveur SMTP que les autres mails (§ 9) ; sans SMTP réglé,
-  la page le dit et rien ne part. Le contrôle se fait chaque minute ; un mail refusé est retenté à la
-  minute suivante sans bloquer les autres.
+  la page le dit et rien ne part. Le contrôle se fait chaque minute. **Un mail qui n'a pas pu partir n'est pas
+  renvoyé** pour la même série de messages (une adresse refusée ne doit pas devenir mille quatre cents essais
+  par jour) : la page « Messagerie » dit que le dernier rappel n'est pas parti, et un échec n'arrête pas les
+  rappels des autres.
 - **Plus tard**, en PRs séparées : un espace de visio avec partage d'écran dans le navigateur (WebRTC, le
   serveur ne portant que la signalisation), puis, si besoin, un fil par sujet ou par constat.
