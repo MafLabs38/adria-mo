@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using AdriaMo.Api.Data;
 using AdriaMo.Api.Mails;
 using AdriaMo.Api.Photos;
+using AdriaMo.Core.Mails;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -269,12 +270,13 @@ public sealed class MailTests
             await scheduler.TickAsync(Ct);
         }
 
-        factory.Transport.Attempts.Should().Be(MailDispatcher.MaxAttempts);
+        factory.Transport.Attempts.Should().Be(MailRetry.MaxAttempts);
+        (await admin.GetFromJsonAsync<MailRoutineDto[]>("/api/v1/mail/routines", Ct))!.Single().RetriesStopped.Should().BeTrue("the administration says nothing more will be tried");
 
         // A new slot is a fresh start: one more try, which fails again.
         factory.Clock.Advance(TimeSpan.FromDays(1));
         await scheduler.TickAsync(Ct);
-        factory.Transport.Attempts.Should().Be(MailDispatcher.MaxAttempts + 1);
+        factory.Transport.Attempts.Should().Be(MailRetry.MaxAttempts + 1);
 
         // And "send now" is always possible.
         factory.Transport.Failing = false;
@@ -282,15 +284,66 @@ public sealed class MailTests
         factory.Transport.Sent.Should().HaveCount(1);
     }
 
-    [Theory]
-    [InlineData(1, 10)]
-    [InlineData(2, 20)]
-    [InlineData(3, 40)]
-    [InlineData(4, 60)]
-    [InlineData(9, 60)]
-    [InlineData(100, 60)]
-    public void The_wait_between_tries_doubles_up_to_an_hour(int failures, int minutes) =>
-        MailDispatcher.RetryDelayAfter(failures).Should().Be(TimeSpan.FromMinutes(minutes));
+    [Fact]
+    public async Task Changing_the_time_of_a_routine_that_gave_up_lets_it_try_the_new_time()
+    {
+        await using var factory = new MailFactory();
+        var admin = await factory.AdminAsync("remet");
+        var routine = await CreateAsync(admin, frequency: "working-days");
+        var scheduler = factory.Services.GetRequiredService<MailScheduler>();
+        factory.Transport.Failing = true;
+        factory.Clock.Advance(TimeSpan.FromHours(1));
+        foreach (var wait in new[] { 0, 10, 20, 40 })
+        {
+            factory.Clock.Advance(TimeSpan.FromMinutes(wait));
+            await scheduler.TickAsync(Ct);
+        }
+
+        factory.Transport.Attempts.Should().Be(MailRetry.MaxAttempts);
+
+        // It is 10:10 and 09:00 failed four times. The administrator moves the time to 15:00 and the server answers again.
+        factory.Transport.Failing = false;
+        (await admin.PutAsJsonAsync($"/api/v1/mail/routines/{routine.Id}", Request(frequency: "working-days", sendTime: "15:00"), Ct)).EnsureSuccessStatusCode();
+        (await admin.GetFromJsonAsync<MailRoutineDto[]>("/api/v1/mail/routines", Ct))!.Single().RetriesStopped.Should().BeFalse();
+        factory.Clock.Advance(TimeSpan.FromHours(5));
+        await scheduler.TickAsync(Ct);
+
+        factory.Transport.Sent.Should().HaveCount(1, "today's 15:00 is a new send, not the failed 09:00");
+    }
+
+    [Fact]
+    public async Task A_failed_send_now_is_not_one_of_the_four_tries_and_a_successful_one_starts_the_count_again()
+    {
+        await using var factory = new MailFactory();
+        var admin = await factory.AdminAsync("manuel");
+        var routine = await CreateAsync(admin, frequency: "working-days");
+        var scheduler = factory.Services.GetRequiredService<MailScheduler>();
+        factory.Transport.Failing = true;
+        factory.Clock.Advance(TimeSpan.FromHours(1));
+        foreach (var wait in new[] { 0, 10, 20 })
+        {
+            factory.Clock.Advance(TimeSpan.FromMinutes(wait));
+            await scheduler.TickAsync(Ct);
+        }
+
+        // Three scheduled failures. Three failed "send now" must not use up the fourth.
+        for (var i = 0; i < 3; i++)
+        {
+            (await admin.PostAsync($"/api/v1/mail/routines/{routine.Id}/send", null, Ct)).StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        }
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(40));
+        await scheduler.TickAsync(Ct);
+        factory.Transport.Attempts.Should().Be(7, "three scheduled, three by hand, then the fourth scheduled try");
+        (await admin.GetFromJsonAsync<MailRoutineDto[]>("/api/v1/mail/routines", Ct))!.Single().RetriesStopped.Should().BeTrue();
+
+        // A mail that leaves by hand clears the failures: the slot, not yet used up, is sent at once.
+        factory.Transport.Failing = false;
+        (await admin.PostAsync($"/api/v1/mail/routines/{routine.Id}/send", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.GetFromJsonAsync<MailRoutineDto[]>("/api/v1/mail/routines", Ct))!.Single().RetriesStopped.Should().BeFalse();
+        await scheduler.TickAsync(Ct);
+        factory.Transport.Sent.Should().HaveCount(2);
+    }
 
     [Fact]
     public async Task The_history_is_written_even_when_the_request_is_cancelled_once_the_server_has_the_mail()

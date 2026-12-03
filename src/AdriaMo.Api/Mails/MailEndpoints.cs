@@ -248,7 +248,8 @@ internal static class MailEndpoints
         routine.Enabled ? routine.Schedule.NextSend(localNow)?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture) : null,
         routine.LastSentAt,
         routine.LastAttemptAt,
-        routine.LastError);
+        routine.LastError,
+        MailRetry.IsExhausted(routine.FailedSlot, routine.FailedAttempts, routine.Schedule.LatestSlot(localNow)));
 }
 
 /// <summary>A routine as the administrator types it. Addresses are lists separated by commas, spaces or lines.</summary>
@@ -293,6 +294,7 @@ internal sealed record MailRoutineRequest(
 /// <param name="LastSentAt">When a mail last left.</param>
 /// <param name="LastAttemptAt">When a send was last tried.</param>
 /// <param name="LastError">What the last attempt failed with, or <c>null</c>.</param>
+/// <param name="RetriesStopped">Whether the scheduled send that is due has used its tries: nothing more is tried until the next slot, but "send now" works.</param>
 internal sealed record MailRoutineDto(
     int Id,
     string Name,
@@ -309,7 +311,8 @@ internal sealed record MailRoutineDto(
     string? NextSend,
     DateTimeOffset? LastSentAt,
     DateTimeOffset? LastAttemptAt,
-    string? LastError);
+    string? LastError,
+    bool RetriesStopped);
 
 /// <summary>What the administration needs to know about the mails of this server.</summary>
 /// <param name="Configured">Whether mails can leave.</param>

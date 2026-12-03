@@ -20,6 +20,8 @@ export interface MailRoutine {
   lastSentAt: string | null;
   lastAttemptAt: string | null;
   lastError: string | null;
+  /** Whether the scheduled send that is due has used its tries: nothing more is tried until the next one. */
+  retriesStopped: boolean;
 }
 
 export interface MailInfo {
@@ -204,9 +206,14 @@ function problemText(field: string, code: string): string {
   return PROBLEMS[kind] ?? code;
 }
 
-/** What the last failure of a routine means for the person who reads it. */
-export function failureText(kind: string | null): string | null {
-  return kind === null
-    ? null
-    : `Le dernier essai a échoué (${kind}) : le serveur de mail n’a pas répondu ou a refusé le message.`;
+/** What the last failure of a routine means for the person who reads it, and whether the server will try again. */
+export function failureText(kind: string | null, retriesStopped = false): string | null {
+  if (kind === null) {
+    return null;
+  }
+  const what = `Le dernier essai a échoué (${kind}) : le serveur de mail n’a pas répondu ou a refusé le message.`;
+  const next = retriesStopped
+    ? ' Les essais sont arrêtés jusqu’au prochain envoi prévu : « Envoyer maintenant » reste possible.'
+    : ' Un nouvel essai aura lieu.';
+  return what + next;
 }

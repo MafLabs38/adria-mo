@@ -27,6 +27,7 @@ const routine: MailRoutine = {
   lastSentAt: null,
   lastAttemptAt: null,
   lastError: null,
+  retriesStopped: false,
 };
 
 describe('scheduleLabel', () => {
@@ -133,9 +134,18 @@ describe('fieldProblems', () => {
 describe('failureText', () => {
   it('says nothing when the last try went well', () => {
     expect(failureText(null)).toBeNull();
+    expect(failureText(null, true)).toBeNull();
   });
 
-  it('names the kind of failure', () => {
-    expect(failureText('IOException')).toContain('IOException');
+  it('names the kind of failure and says another try will come', () => {
+    const text = failureText('IOException') ?? '';
+    expect(text).toContain('IOException');
+    expect(text).toContain('Un nouvel essai aura lieu.');
+  });
+
+  it('says when the tries have stopped and what can still be done', () => {
+    const text = failureText('IOException', true) ?? '';
+    expect(text).toContain('Les essais sont arrêtés');
+    expect(text).toContain('Envoyer maintenant');
   });
 });

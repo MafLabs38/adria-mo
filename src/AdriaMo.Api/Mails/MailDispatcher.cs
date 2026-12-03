@@ -1,6 +1,7 @@
 using System.Globalization;
 using AdriaMo.Api.Data;
 using AdriaMo.Api.Settings;
+using AdriaMo.Core.Mails;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -45,15 +46,6 @@ internal sealed partial class MailDispatcher(
     TimeProvider time,
     ILogger<MailDispatcher> logger) : IDisposable
 {
-    /// <summary>How many times a scheduled send is tried: a revoked password must not become hundreds of failed logins a day.</summary>
-    public const int MaxAttempts = 4;
-
-    /// <summary>The first wait after a failure: a day is not lost for a network hiccup. Each failure doubles it, up to <see cref="LongestRetryDelay"/>.</summary>
-    public static readonly TimeSpan FirstRetryDelay = TimeSpan.FromMinutes(10);
-
-    /// <summary>The longest wait between two tries of the same scheduled send.</summary>
-    public static readonly TimeSpan LongestRetryDelay = TimeSpan.FromHours(1);
-
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
     /// <summary>Whether mails can be sent on this server.</summary>
@@ -121,27 +113,10 @@ internal sealed partial class MailDispatcher(
     /// <inheritdoc />
     public void Dispose() => _oneAtATime.Dispose();
 
-    /// <summary>The wait before the try that follows <paramref name="failures"/> failures: 10, 20, 40 minutes, then an hour at most.</summary>
-    /// <param name="failures">How many times the send has failed.</param>
-    /// <returns>The wait.</returns>
-    public static TimeSpan RetryDelayAfter(int failures) =>
-        TimeSpan.FromTicks(Math.Min(FirstRetryDelay.Ticks << Math.Clamp(failures - 1, 0, 20), LongestRetryDelay.Ticks));
-
-    private static bool IsDue(MailRoutine routine, DateTimeOffset now, DateTime localNow)
-    {
-        if (!routine.Enabled || !routine.Schedule.IsDue(localNow, routine.LastSlot))
-        {
-            return false;
-        }
-
-        if (routine.FailedSlot != routine.Schedule.LatestSlot(localNow) || routine.FailedAttempts == 0)
-        {
-            return true;
-        }
-
-        return routine.FailedAttempts < MaxAttempts
-            && (routine.LastAttemptAt is not { } attempt || now - attempt >= RetryDelayAfter(routine.FailedAttempts));
-    }
+    private static bool IsDue(MailRoutine routine, DateTimeOffset now, DateTime localNow) =>
+        routine.Enabled
+        && routine.Schedule.IsDue(localNow, routine.LastSlot)
+        && MailRetry.MayTry(routine.FailedSlot, routine.FailedAttempts, routine.LastAttemptAt, now, routine.Schedule.LatestSlot(localNow));
 
     private static void Record(AdriaMoDbContext db, MailRoutine routine, MailKind kind, DateTimeOffset now, DateTime localNow, MailDraft? draft, string? error)
     {

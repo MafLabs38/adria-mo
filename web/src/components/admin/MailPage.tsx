@@ -33,7 +33,7 @@ function RoutineItem({
   onSend: () => void;
   onEdit: () => void;
 }>) {
-  const failure = failureText(routine.lastError);
+  const failure = failureText(routine.lastError, routine.retriesStopped);
   return (
     <li className="space-y-2 py-3">
       <div>
