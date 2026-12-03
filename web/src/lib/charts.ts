@@ -63,3 +63,8 @@ export function position(day: string, from: string, to: string): number {
   }
   return Math.min(1, Math.max(0, (Date.parse(day) - Date.parse(from)) / span));
 }
+
+/** The share of a part of a ring for its centre: "46 %", or `fallback` when the ring is empty (no 0/0). */
+export function shareLabel(count: number, total: number, fallback: string): string {
+  return total > 0 ? percent(count / total) : fallback;
+}

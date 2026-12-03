@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { percent, ringArcs } from '../../lib/charts';
+import { percent, ringArcs, shareLabel } from '../../lib/charts';
 import type { Slice } from '../../lib/indicators';
 
 const SERIES = [1, 2, 3, 4].map((n) => `var(--color-series-${n})`);
@@ -45,7 +45,7 @@ export default function Ring({ slices, unit }: Readonly<{ slices: Slice[]; unit:
           {shown ? shown.count : total}
         </text>
         <text x="100" y="122" textAnchor="middle" className="fill-slate-600 text-[13px]">
-          {shown && total > 0 ? percent(shown.count / total) : unit}
+          {shown ? shareLabel(shown.count, total, unit) : unit}
         </text>
       </svg>
       <ul className="min-w-40 flex-1 space-y-1 text-sm">

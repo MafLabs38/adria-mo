@@ -209,7 +209,7 @@ d'Adria qui les a déjà éprouvés :
 
 Un **tableau de bord public**, calculé dans le navigateur à partir de la photographie publiée (il
 reste en ligne back-end arrêté). Une « fois » est un jour où un défaut a été constaté : plusieurs
-photos du même jour comptent une fois ; un défaut constaté 2 fois ou plus « revient » (un seul seuil, partout). Déjà là
+photos du même jour comptent une fois ; un défaut constaté 2 fois ou plus « revient ». Déjà là
 (sur les données de la verticale 1) : les défauts ouverts, le plus ancien, l'ancienneté médiane, ceux
 qui reviennent et les constats des 30 derniers jours ; « Ce qui revient » (les trois défauts ouverts qui
 reviennent le plus, avec leurs jours de constat sur une frise des six derniers mois et l'intervalle moyen) ; les constats

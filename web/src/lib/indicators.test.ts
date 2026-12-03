@@ -132,8 +132,8 @@ describe('breakdowns', () => {
   it('folds the categories past the limit into "Autres"', () => {
     const constats = 'abcdefghij'.split('').map((key, i) => constat(i, ['2026-11-01T08:00:00Z'], { category: key }));
 
-    expect(byCategory(constats, paris)).toHaveLength(8);
-    expect(byCategory(constats, paris, 20)).toHaveLength(10);
+    expect(byCategory(constats, paris)).toHaveLength(MAX_SLICES);
+    expect(byCategory(constats.slice(0, MAX_SLICES), paris)).toHaveLength(MAX_SLICES);
   });
 
   it('groups the open constats in four families, always in the same order', () => {
@@ -160,7 +160,7 @@ describe('breakdowns', () => {
 
     expect(slices).toHaveLength(8);
     expect(slices.at(-1)).toEqual({ key: 'autres', label: 'Autres', count: 3 });
-    expect(byPlace(constats, paris, MAX_SLICES)).toHaveLength(MAX_SLICES);
+    expect(byPlace(constats, paris)).toHaveLength(MAX_SLICES);
   });
 
   it('counts the times defects were seen by place, an unnamed place apart', () => {
@@ -273,5 +273,17 @@ describe('sortRows', () => {
   it('leaves the list it was given as it was', () => {
     sortRows(rows, 'recent');
     expect(rows.map((row) => row.name)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('the threshold of a defect that comes back', () => {
+  const twice = constat(1, ['2026-09-01T08:00:00Z', '2026-10-01T08:00:00Z']);
+  const once = constat(2, ['2026-10-01T08:00:00Z']);
+
+  it('is two days: seen twice comes back, seen once does not, in the summary, the list and the label', () => {
+    expect(summaryOf([twice, once], now, paris).recurring).toBe(1);
+    expect(mostRecurring([twice, once], paris).map(({ constat: c }) => c.number)).toEqual([1]);
+    expect(recurrenceLabel(recurrenceOf(twice, paris))).toBe('constaté 2 fois en 30 jours');
+    expect(recurrenceLabel(recurrenceOf(once, paris))).toBeNull();
   });
 });

@@ -148,8 +148,8 @@ export interface Slice {
   count: number;
 }
 
-/** Counts by a key, the largest first, the smallest folded into "Autres" past `limit` slices. */
-function breakdown(items: readonly { key: string; label: string }[], limit: number): Slice[] {
+/** Counts by a key, the largest first, the smallest folded into "Autres" past `MAX_SLICES` slices. */
+function breakdown(items: readonly { key: string; label: string }[]): Slice[] {
   const counts = new Map<string, Slice>();
   for (const { key, label } of items) {
     const slice = counts.get(key) ?? { key, label, count: 0 };
@@ -157,11 +157,11 @@ function breakdown(items: readonly { key: string; label: string }[], limit: numb
     counts.set(key, slice);
   }
   const sorted = [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'fr'));
-  if (sorted.length <= limit) {
+  if (sorted.length <= MAX_SLICES) {
     return sorted;
   }
-  const kept = sorted.slice(0, limit - 1);
-  const rest = sorted.slice(limit - 1).reduce((sum, slice) => sum + slice.count, 0);
+  const kept = sorted.slice(0, MAX_SLICES - 1);
+  const rest = sorted.slice(MAX_SLICES - 1).reduce((sum, slice) => sum + slice.count, 0);
   return [...kept, { key: 'autres', label: 'Autres', count: rest }];
 }
 
@@ -192,23 +192,21 @@ export function byFamily(constats: readonly PublicConstat[]): Slice[] {
 }
 
 /** Times the open defects were seen, by category, recurrences included: what weighs, rather than what exists. */
-export function byCategory(constats: readonly PublicConstat[], timeZone: string, limit = MAX_SLICES): Slice[] {
+export function byCategory(constats: readonly PublicConstat[], timeZone: string): Slice[] {
   return breakdown(
     constats
       .filter(isOpen)
       .flatMap((c) => timesSeen(c, timeZone).map(() => ({ key: c.categoryKey, label: c.category }))),
-    limit,
   );
 }
 
-/** Times defects were seen, by place: where it breaks most often; the places seen once are folded past `limit`. */
-export function byPlace(constats: readonly PublicConstat[], timeZone: string, limit = MAX_SLICES): Slice[] {
+/** Times defects were seen, by place: where it breaks most often; the places seen once are folded past `MAX_SLICES`. */
+export function byPlace(constats: readonly PublicConstat[], timeZone: string): Slice[] {
   return breakdown(
     constats.flatMap((c) => {
       const place = c.location?.trim() || 'Lieu non précisé';
       return timesSeen(c, timeZone).map(() => ({ key: place, label: place }));
     }),
-    limit,
   );
 }
 

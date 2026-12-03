@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { niceMax, percent, position, ringArcs } from './charts';
+import { niceMax, percent, position, ringArcs, shareLabel } from './charts';
 
 describe('ringArcs', () => {
   it('gives each value its share of the ring, clockwise from the top', () => {
@@ -44,5 +44,12 @@ describe('percent and position', () => {
     expect(position('2026-07-01', '2026-08-01', '2026-10-01')).toBe(0);
     expect(position('2026-12-01', '2026-08-01', '2026-10-01')).toBe(1);
     expect(position('2026-08-01', '2026-08-01', '2026-08-01')).toBe(0);
+  });
+});
+
+describe('shareLabel', () => {
+  it('gives the share of a part, and the fallback for an empty ring instead of NaN', () => {
+    expect(shareLabel(1, 4, 'défauts')).toBe('25 %');
+    expect(shareLabel(0, 0, 'défauts')).toBe('défauts');
   });
 });
