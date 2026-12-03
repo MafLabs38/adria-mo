@@ -39,4 +39,4 @@ Branches are protected: no direct push, the CI must be green.
 
 ## Running the AI review locally
 
-The six agents (tests, quality, security, architecture, spec, simplicity), their rules and the register's checker come from [MafLabs38/review-kit](https://github.com/MafLabs38/review-kit), pinned in `.github/workflows/ai-review.yml`. What this project adds is its threat model (`docs/THREAT-MODEL.md`) and one note per agent (`.claude/review/`). With Claude Code, install the kit's agents and skills on your machine with its `scripts/install-local.sh`; the `review-change` skill then runs them on your branch.
+The review agents, their rules and the register's checker come from [MafLabs38/review-kit](https://github.com/MafLabs38/review-kit), pinned in `.github/workflows/ai-review.yml` (the matrix there lists the agents). What this project adds is its threat model (`docs/THREAT-MODEL.md`) and one note per agent (`.claude/review/`). With Claude Code, install the kit's agents and skills on your machine with its `scripts/install-local.sh`; the `review-change` skill then runs them on your branch.
