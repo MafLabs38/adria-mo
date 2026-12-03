@@ -102,7 +102,7 @@ public sealed class MailTests
         preview.Subject.Should().Be("Constats du jeudi 3 décembre 2026 Bcc: x@exemple.test", "a subject is one line");
         preview.Body.Should().Contain("1 ouverts").And.Contain($"n° {shown} : Porte du hall forcée")
             .And.Contain($"https://exemple.test/constats/constat/?n={shown}").And.Contain("Photos : 1").And.NotContain($"n° {hidden}");
-        preview.Attachments.Should().ContainSingle();
+        preview.Attachments.Should().Equal($"constat-{shown}-1.jpg");
         preview.ConstatIds.Should().Equal(shown);
     }
 
@@ -121,6 +121,7 @@ public sealed class MailTests
         mail.To.Should().Equal(To);
         mail.Cc.Should().Equal("suivi@exemple.test");
         var attachment = mail.Attachments.Should().ContainSingle().Subject;
+        attachment.FileName.Should().Be($"constat-{number}-1.jpg");
         attachment.Path.Should().StartWith(Path.Join(factory.DataFolder, PhotoIntake.DerivedFolder));
         File.Exists(attachment.Path).Should().BeTrue();
         var history = (await admin.GetFromJsonAsync<MailLogDto[]>("/api/v1/mail/history", Ct))!;

@@ -39,13 +39,13 @@ internal sealed class MailComposer(IOptions<MailOptions> mail, IOptions<Building
                 routine.LastSentAt,
                 time.GetUtcNow(),
                 building.Value.TimeZone,
-                settings.PublicUrl,
+                settings.PublicBaseUrl,
                 settings.MaxPhotos,
                 settings.MaxPhotoMegabytes * 1024L * 1024L,
                 photo => SizeOf(photos.DerivedPath(photo.PublishedFileName))));
 
         var attachments = digest.Attachments
-            .Select(photo => new MailAttachment(photo.PublishedFileName, photos.DerivedPath(photo.PublishedFileName)!))
+            .Select(a => new MailAttachment(a.FileName, photos.DerivedPath(a.Photo.PublishedFileName)!))
             .ToArray();
         var outgoing = new OutgoingMail(
             settings.From ?? "",

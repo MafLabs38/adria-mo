@@ -110,8 +110,11 @@ internal sealed class MailOptions
     /// <summary>The name shown next to that address, or <c>null</c>.</summary>
     public string? FromName { get; set; }
 
-    /// <summary>The address of the public page (no trailing slash): the links to the constats in the mails. <c>null</c> for no link.</summary>
+    /// <summary>The address of the public page (no trailing slash): the links to the constats in the mails. Blank for no link.</summary>
     public string? PublicUrl { get; set; }
+
+    /// <summary><see cref="PublicUrl"/>, or <c>null</c> when it is blank (an unset variable of a compose file gives an empty text).</summary>
+    public string? PublicBaseUrl => string.IsNullOrWhiteSpace(PublicUrl) ? null : PublicUrl.Trim();
 
     /// <summary>The most photos one mail carries.</summary>
     [Range(0, 50)]

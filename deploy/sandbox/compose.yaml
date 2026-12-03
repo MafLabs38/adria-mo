@@ -16,6 +16,13 @@ services:
       ADRIAMO__AUTH__BOOTSTRAPPASSWORDFILE: /run/secrets/super-admin-password
       ADRIAMO__NETWORK__BEHINDPROXY: "true"
       ADRIAMO__PUBLISH__DELAY: ${ADRIAMO_PUBLISH_DELAY:-00:00:03}
+      # Mails go to the catcher below, never out of the sandbox (spec §10.4).
+      ADRIAMO__MAIL__HOST: mail
+      ADRIAMO__MAIL__PORT: "1025"
+      ADRIAMO__MAIL__SECURITY: None
+      ADRIAMO__MAIL__FROM: ${ADRIAMO_MAIL_FROM:-adria-mo@sandbox.invalid}
+      ADRIAMO__MAIL__FROMNAME: Adria MO (bac à sable)
+      ADRIAMO__MAIL__PUBLICURL: ${ADRIAMO_PUBLIC_URL:-}
     volumes:
       - ${ADRIAMO_STATE:?the folder of the sandbox state}/data:/data
       - ${ADRIAMO_STATE}/publish:/publish
@@ -50,6 +57,29 @@ services:
     cpus: 0.5
     mem_limit: 128m
 
+  # The mail catcher: takes every mail the back end sends and shows it in a page, behind a login. Nothing leaves the sandbox.
+  mail:
+    # Only with `--profile mail`: the sandbox of the pipeline needs no catcher, and the file of its login.
+    profiles: ["mail"]
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    restart: unless-stopped
+    ports:
+      - ${ADRIAMO_MAIL_PORT:-8492}:8025
+    environment:
+      MP_UI_AUTH_FILE: /run/secrets/mail-ui-auth
+      MP_MAX_MESSAGES: "200"
+    secrets:
+      - mail-ui-auth
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Mailpit keeps its mails in a temporary database: in memory, gone at a restart.
+    tmpfs: ["/tmp:size=128m"]
+    cpus: 0.25
+    mem_limit: 128m
+
 secrets:
+  mail-ui-auth:
+    file: ${ADRIAMO_STATE}/mail-ui-auth
   super-admin-password:
     file: ${ADRIAMO_STATE}/super-admin-password

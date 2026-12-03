@@ -244,9 +244,10 @@ Règles :
 - **Ce que le mail contient**, rempli depuis la base : les constats **nouveaux** depuis le dernier envoi,
   les constats **ouverts** avec leur âge, les **photos nouvelles** en pièces jointes, un lien vers la fiche
   publique de chacun. Les photos jointes sont les **copies publiées**, sans GPS ni métadonnées (jamais
-  l'original, qui porte la position) ; au-delà d'un plafond de nombre et de poids (réglable), le mail dit
-  combien de photos sont restées dehors et renvoie vers la fiche. Les constats que l'administrateur garde pour lui (§ 12, verticale 1a) n'y
-  figurent pas.
+  l'original, qui porte la position), nommées `constat-12-3.jpg` (la troisième photo du constat 12) ; au-delà
+  d'un plafond de nombre et de poids (réglable), les plus récentes sont gardées, le mail dit combien de photos
+  sont restées dehors et renvoie vers la fiche. Les constats que l'administrateur garde pour lui (§ 12,
+  verticale 1a) n'y figurent pas.
 - Variables : `{{date}}`, `{{nouveauxConstats}}` (liste), `{{nombreNouveaux}}`, `{{constatsOuverts}}` (liste
   avec l'âge), `{{nombreOuverts}}`, `{{photosJointes}}`, `{{photosRestees}}`, `{{lienPublic}}`. Les
   interventions, les coûts et les signalements s'y ajouteront avec les verticales 2 et 3. Une variable

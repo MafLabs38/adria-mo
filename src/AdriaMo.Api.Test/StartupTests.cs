@@ -93,6 +93,35 @@ public sealed class StartupTests
         start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>();
     }
 
+    [Theory]
+    [InlineData("Mail:Host", "smtp.exemple.test", "Mail:From", "")]
+    [InlineData("Mail:From", "asso@exemple.test", "Mail:Host", "")]
+    [InlineData("Mail:UserName", "asso", "Mail:PasswordFile", "")]
+    [InlineData("Mail:PublicUrl", "https://exemple.test/constats/", "Mail:Host", "")]
+    [InlineData("Mail:PublicUrl", "ftp://exemple.test", "Mail:Host", "")]
+    [InlineData("Mail:Security", "Tls", "Mail:Host", "")]
+    [InlineData("Mail:MaxPhotoMegabytes", "100", "Mail:Host", "")]
+    public async Task Mail_settings_that_do_not_hold_together_stop_the_start(string key, string value, string otherKey, string otherValue)
+    {
+        await using var factory = new SettingsFactory(new() { [key] = value, [otherKey] = otherValue });
+
+        var start = factory.Client;
+        start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>();
+    }
+
+    [Fact]
+    public async Task Blank_mail_settings_are_no_mail_not_an_error()
+    {
+        // What a compose file gives for a variable that is not set: an empty text.
+        await using var factory = new SettingsFactory(new() { ["Mail:Host"] = "", ["Mail:From"] = "", ["Mail:PublicUrl"] = "", ["Mail:UserName"] = "" });
+        var admin = await factory.AdminAsync("sansmail");
+
+        var info = await admin.GetFromJsonAsync<Mails.MailInfo>("/api/v1/mail/info", Ct);
+
+        info!.Configured.Should().BeFalse();
+        info.HasPublicLink.Should().BeFalse();
+    }
+
     private sealed class SettingsFactory(Dictionary<string, string?> settings, string bootstrapPassword = AdriaMoFactory.SuperAdminPassword)
         : AdriaMoFactory
     {

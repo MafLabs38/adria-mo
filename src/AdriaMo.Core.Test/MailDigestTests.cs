@@ -17,6 +17,8 @@ public sealed class MailDigestTests
         return new PiecePhoto($"sha{n}", $"o{n}.jpg", $"pub{n}.jpg", $"th{n}.jpg", 1600, 1200);
     }
 
+    private static PiecePhoto NamedPhoto(int number) => new($"sha{number}", $"o{number}.jpg", $"pub-{number}.jpg", $"th-{number}.jpg", 1600, 1200);
+
     private static Constat Constat(int id, string title, DateTimeOffset created, string? location = null, ConstatStatus status = ConstatStatus.Open, bool isPublic = true)
     {
         var constat = ConstatTests.NewConstat(id, isPublic);
@@ -136,7 +138,7 @@ public sealed class MailDigestTests
 
         var content = MailDigest.Build([constat], Request(since: Now.AddDays(-7)));
 
-        content.Attachments.Should().Equal(first, second);
+        content.Attachments.Select(a => a.Photo).Should().Equal(first, second);
         content.Values["photosJointes"].Should().Be("2");
         content.Values["photosRestees"].Should().Be("0");
     }
@@ -147,13 +149,13 @@ public sealed class MailDigestTests
         var constat = Constat(1, "Porte", Now.AddDays(-30));
         for (var i = 1; i <= 4; i++)
         {
-            constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-i), id: i, photo: NewPhoto()));
+            constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-i), id: i, photo: NamedPhoto(5 - i)));
         }
 
         var content = MailDigest.Build([constat], Request(maxPhotos: 3));
 
-        content.Attachments.Should().HaveCount(3);
-        content.Values["photosRestees"].Should().Be("1");
+        content.Attachments.Select(a => a.Photo.PublishedFileName).Should().Equal("pub-2.jpg", "pub-3.jpg", "pub-4.jpg");
+        content.Values["photosRestees"].Should().Be("1", "the oldest is the one left out");
     }
 
     [Fact]
@@ -170,7 +172,7 @@ public sealed class MailDigestTests
 
         var content = MailDigest.Build([constat], Request(maxBytes: 800, sizeOf: SizeOf));
 
-        content.Attachments.Should().Equal(big, small);
+        content.Attachments.Select(a => a.Photo).Should().Equal(big, small);
         content.Values["photosRestees"].Should().Be("1");
     }
 
@@ -198,5 +200,29 @@ public sealed class MailDigestTests
         var content = MailDigest.Build([withPhoto, open, fresh], Request(since: Now.AddDays(-7)));
 
         content.ConstatIds.Should().Equal(3, 5, 9);
+    }
+
+    [Fact]
+    public void An_attachment_is_named_after_its_constat_and_its_place_among_the_photos_of_that_constat()
+    {
+        var constat = Constat(12, "Porte", Now.AddDays(-30));
+        constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-20), id: 1, photo: NewPhoto()));
+        constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-19), id: 2, text: "un texte"));
+        constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-2), id: 3, photo: NewPhoto()));
+
+        // The first photo was sent before: the new one is still the second of its constat, not "the first of this mail".
+        var content = MailDigest.Build([constat], Request(since: Now.AddDays(-7)));
+
+        content.Attachments.Should().ContainSingle().Which.FileName.Should().Be("constat-12-2.jpg");
+    }
+
+    [Fact]
+    public void Attachments_are_in_order_of_date_whatever_the_order_they_were_picked_in()
+    {
+        var constat = Constat(1, "Porte", Now.AddDays(-30));
+        constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-1), id: 2, photo: NamedPhoto(2)));
+        constat.Pieces.Add(ConstatTests.NewPiece(null, Now.AddDays(-3), id: 1, photo: NamedPhoto(1)));
+
+        MailDigest.Build([constat], Request()).Attachments.Select(a => a.FileName).Should().Equal("constat-1-1.jpg", "constat-1-2.jpg");
     }
 }

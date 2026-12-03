@@ -31,7 +31,8 @@ internal static class SettingsSetup
                 o => string.IsNullOrWhiteSpace(o.UserName) == string.IsNullOrWhiteSpace(o.PasswordFile),
                 "Mail:UserName and Mail:PasswordFile go together.")
             .Validate(
-                o => o.PublicUrl is null || (Uri.TryCreate(o.PublicUrl, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && !o.PublicUrl.EndsWith('/')),
+                o => o.PublicBaseUrl is not { } text
+                    || (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && !text.EndsWith('/')),
                 "Mail:PublicUrl is an http(s) address without a trailing slash.")
             .ValidateOnStart();
         services.AddOptions<NetworkOptions>().Bind(configuration.GetSection(NetworkOptions.Section));

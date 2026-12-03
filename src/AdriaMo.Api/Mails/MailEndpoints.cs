@@ -37,7 +37,7 @@ internal static class MailEndpoints
     private static Ok<MailInfo> Info(IOptions<MailOptions> options)
     {
         var mail = options.Value;
-        return TypedResults.Ok(new MailInfo(mail.IsConfigured, mail.From, mail.PublicUrl is not null, MailText.Placeholders, MailRoutineRules.MaxAddresses));
+        return TypedResults.Ok(new MailInfo(mail.IsConfigured, mail.From, mail.PublicBaseUrl is not null, MailText.Placeholders, MailRoutineRules.MaxAddresses));
     }
 
     private static async Task<Ok<MailRoutineDto[]>> ListAsync(AdriaMoDbContext db, IOptions<BuildingOptions> building, TimeProvider time, CancellationToken cancellationToken)

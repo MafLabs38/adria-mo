@@ -14,18 +14,22 @@ import { ErrorMessage, inputClass, Panel, primaryButton, secondaryButton } from 
 function Field({
   label,
   problems,
+  hint,
   children,
-}: Readonly<{ label: string; problems?: string[] | undefined; children: ReactNode }>) {
+}: Readonly<{ label: string; problems?: string[] | undefined; hint?: string; children: ReactNode }>) {
   return (
-    <label className="block font-medium">
-      <span>{label}</span>
-      {children}
+    <div>
+      <label className="block font-medium">
+        <span>{label}</span>
+        {children}
+      </label>
+      {hint ? <p className="mt-1 text-sm text-slate-600">{hint}</p> : null}
       {problems?.map((problem) => (
-        <span key={problem} className="mt-1 block text-sm font-normal text-red-800">
+        <p key={problem} className="mt-1 text-sm text-red-800">
           {problem}
-        </span>
+        </p>
       ))}
-    </label>
+    </div>
   );
 }
 
@@ -108,7 +112,7 @@ export default function MailRoutineForm({
             onChange={(e) => set('name', e.target.value)}
           />
         </Field>
-        <Field label="À" problems={problems['to']}>
+        <Field label="À" problems={problems['to']} hint={addresses}>
           <textarea
             className={inputClass}
             rows={2}
@@ -116,7 +120,6 @@ export default function MailRoutineForm({
             value={form.to}
             onChange={(e) => set('to', e.target.value)}
           />
-          <span className="mt-1 block text-sm font-normal text-slate-600">{addresses}</span>
         </Field>
         <Field label="Copie (Cc)" problems={problems['cc']}>
           <textarea className={inputClass} rows={1} value={form.cc} onChange={(e) => set('cc', e.target.value)} />

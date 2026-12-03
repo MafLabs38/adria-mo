@@ -21,14 +21,19 @@ public sealed record DigestRequest(
     long MaxPhotoBytes,
     Func<PiecePhoto, long?> SizeOf);
 
+/// <summary>A photo to attach, and the name the recipient sees.</summary>
+/// <param name="Photo">The photo: its published copy is attached, never the original.</param>
+/// <param name="FileName">The name of the file in the mail: <c>constat-12-3.jpg</c>, the third photo of constat 12.</param>
+public sealed record DigestAttachment(PiecePhoto Photo, string FileName);
+
 /// <summary>The content of a mail, ready for the template.</summary>
 /// <param name="Values">The value of each variable of <see cref="MailText.Placeholders"/>.</param>
 /// <param name="ConstatIds">The numbers of the constats the mail speaks of, in ascending order.</param>
-/// <param name="Attachments">The photos to attach: the published copies, never the originals (they carry the position).</param>
+/// <param name="Attachments">The photos to attach, oldest first: the published copies, never the originals (they carry the position).</param>
 public sealed record DigestContent(
     IReadOnlyDictionary<string, string> Values,
     IReadOnlyList<int> ConstatIds,
-    IReadOnlyList<PiecePhoto> Attachments);
+    IReadOnlyList<DigestAttachment> Attachments);
 
 /// <summary>Builds what a mail says from the constats (spec §9): what is new since the last send, what is still open, the photos to attach.</summary>
 public static class MailDigest
@@ -70,29 +75,35 @@ public static class MailDigest
         return new DigestContent(values, ids, attached);
     }
 
-    private static (List<PiecePhoto> Attached, int Left, List<int> Owners) PickPhotos(List<Constat> constats, DigestRequest request)
+    /// <summary>
+    /// The new photos that fit: the most recent first, so that what is left out is the oldest (the page of each constat still has
+    /// it); they are then put back in order of date.
+    /// </summary>
+    private static (List<DigestAttachment> Attached, int Left, List<int> Owners) PickPhotos(List<Constat> constats, DigestRequest request)
     {
         var candidates = constats
-            .SelectMany(c => c.Pieces.Select(p => (Constat: c, Piece: p)))
-            .Where(x => x.Piece.Photo is not null && (request.Since is not { } since || x.Piece.AddedAt > since))
-            .OrderBy(x => x.Piece.AddedAt)
-            .ThenBy(x => x.Piece.Id);
+            .SelectMany(c => c.Pieces
+                .Where(p => p.Photo is not null)
+                .OrderBy(p => p.ObservedAt)
+                .ThenBy(p => p.Id)
+                .Select((piece, index) => (Constat: c, Piece: piece, Number: index + 1)))
+            .Where(x => request.Since is not { } since || x.Piece.AddedAt > since)
+            .OrderByDescending(x => x.Piece.AddedAt)
+            .ThenByDescending(x => x.Piece.Id);
 
-        var attached = new List<PiecePhoto>();
-        var owners = new List<int>();
+        var picked = new List<(Constat Constat, Piece Piece, int Number)>();
         var left = 0;
         long bytes = 0;
-        foreach (var (constat, piece) in candidates)
+        foreach (var candidate in candidates)
         {
-            if (request.SizeOf(piece.Photo!) is not { } size)
+            if (request.SizeOf(candidate.Piece.Photo!) is not { } size)
             {
                 continue;
             }
 
-            if (attached.Count < request.MaxPhotos && bytes + size <= request.MaxPhotoBytes)
+            if (picked.Count < request.MaxPhotos && bytes + size <= request.MaxPhotoBytes)
             {
-                attached.Add(piece.Photo!);
-                owners.Add(constat.Id);
+                picked.Add(candidate);
                 bytes += size;
             }
             else
@@ -101,7 +112,11 @@ public static class MailDigest
             }
         }
 
-        return (attached, left, owners);
+        picked.Reverse();
+        var attached = picked
+            .Select(x => new DigestAttachment(x.Piece.Photo!, "constat-" + Count(x.Constat.Id) + "-" + Count(x.Number) + Path.GetExtension(x.Piece.Photo!.PublishedFileName)))
+            .ToList();
+        return (attached, left, [.. picked.Select(x => x.Constat.Id)]);
     }
 
     private static string Lines(List<Constat> constats, Func<Constat, string> describe) =>
