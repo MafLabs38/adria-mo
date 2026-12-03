@@ -4,16 +4,16 @@
  * came back, where and of which kind. Repairs, delays of the landlord and costs come with the follow-up (verticals 2 and 3).
  */
 import { daysOpen } from './openSince';
-import type { PublicConstat } from './snapshot';
+import type { PublicConstat, PublicPiece } from './snapshot';
 
 /** Statuses of a constat that is over: it no longer counts as open. */
 const OVER = new Set(['resolved', 'closed']);
 
-/** A constat seen on this many different days is a defect that comes back. */
-export const RECURRING_TIMES = 3;
+/** A constat seen on this many different days is a defect that comes back: the one threshold of the whole public part. */
+export const RECURRING_TIMES = 2;
 
 /** The most slices of a breakdown; the rest is folded into "Autres". */
-export const MAX_SLICES = 6;
+export const MAX_SLICES = 8;
 
 export function isOpen(constat: PublicConstat): boolean {
   return !OVER.has(constat.status);
@@ -33,7 +33,54 @@ export function dayOf(instant: string, timeZone: string): string {
 
 /** The days a defect was seen on, oldest first: several photos of one day are one time. */
 export function timesSeen(constat: PublicConstat, timeZone: string): string[] {
-  return [...new Set(constat.pieces.map((piece) => dayOf(piece.observedAt, timeZone)))].sort();
+  return [...new Set(constat.pieces.map((piece) => dayOf(piece.observedAt, timeZone)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+/** Whole days from one calendar day ("2026-11-27") to a later one. */
+export function daysBetween(first: string, last: string): number {
+  return Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000);
+}
+
+/** "1 jour", "93 jours". */
+export function jours(count: number): string {
+  return count === 1 ? '1 jour' : `${count} jours`;
+}
+
+export interface Sitting {
+  /** The calendar day. */
+  day: string;
+  /** What was seen that day. */
+  pieces: PublicPiece[];
+  /** Days since the previous sitting; `null` for the first. */
+  gapDays: number | null;
+}
+
+/** The history of a defect: its pieces grouped by the day they show, oldest first, with the gap between two days. */
+export function historyOf(constat: PublicConstat, timeZone: string): Sitting[] {
+  const days = new Map<string, PublicPiece[]>();
+  for (const piece of constat.pieces) {
+    const day = dayOf(piece.observedAt, timeZone);
+    days.set(day, [...(days.get(day) ?? []), piece]);
+  }
+  const entries = [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
+  return entries.map(([day, pieces], index) => {
+    const previous = entries[index - 1]?.[0];
+    return { day, pieces, gapDays: previous === undefined ? null : daysBetween(previous, day) };
+  });
+}
+
+export type Order = 'oldest' | 'recurring' | 'recent';
+
+/** The list of constats in an order: the oldest first, the ones that come back most, or the most recent. */
+export function sortRows<T extends { age: number; times: number }>(rows: readonly T[], order: Order): T[] {
+  return [...rows].sort((a, b) => {
+    if (order === 'recurring') {
+      return b.times - a.times || b.age - a.age;
+    }
+    return order === 'oldest' ? b.age - a.age : a.age - b.age;
+  });
 }
 
 export interface Recurrence {
@@ -53,7 +100,7 @@ export function recurrenceOf(constat: PublicConstat, timeZone: string): Recurren
   if (first === undefined || last === undefined) {
     return { times: 0, spanDays: 0, everyDays: null };
   }
-  const spanDays = Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000);
+  const spanDays = daysBetween(first, last);
   return { times: seen.length, spanDays, everyDays: seen.length > 1 ? Math.round(spanDays / (seen.length - 1)) : null };
 }
 
@@ -102,7 +149,7 @@ export interface Slice {
 }
 
 /** Counts by a key, the largest first, the smallest folded into "Autres" past `limit` slices. */
-function breakdown(items: readonly { key: string; label: string }[], limit: number = MAX_SLICES): Slice[] {
+function breakdown(items: readonly { key: string; label: string }[], limit: number): Slice[] {
   const counts = new Map<string, Slice>();
   for (const { key, label } of items) {
     const slice = counts.get(key) ?? { key, label, count: 0 };
@@ -145,7 +192,7 @@ export function byFamily(constats: readonly PublicConstat[]): Slice[] {
 }
 
 /** Times the open defects were seen, by category, recurrences included: what weighs, rather than what exists. */
-export function byCategory(constats: readonly PublicConstat[], timeZone: string, limit = 8): Slice[] {
+export function byCategory(constats: readonly PublicConstat[], timeZone: string, limit = MAX_SLICES): Slice[] {
   return breakdown(
     constats
       .filter(isOpen)
@@ -155,7 +202,7 @@ export function byCategory(constats: readonly PublicConstat[], timeZone: string,
 }
 
 /** Times defects were seen, by place: where it breaks most often; the places seen once are folded past `limit`. */
-export function byPlace(constats: readonly PublicConstat[], timeZone: string, limit = 8): Slice[] {
+export function byPlace(constats: readonly PublicConstat[], timeZone: string, limit = MAX_SLICES): Slice[] {
   return breakdown(
     constats.flatMap((c) => {
       const place = c.location?.trim() || 'Lieu non précisé';
@@ -227,7 +274,7 @@ export function mostRecurring(constats: readonly PublicConstat[], timeZone: stri
   return constats
     .filter(isOpen)
     .map((constat) => ({ constat, recurrence: recurrenceOf(constat, timeZone) }))
-    .filter(({ recurrence }) => recurrence.times >= 2)
+    .filter(({ recurrence }) => recurrence.times >= RECURRING_TIMES)
     .sort(
       (a, b) =>
         b.recurrence.times - a.recurrence.times || (a.recurrence.everyDays ?? 0) - (b.recurrence.everyDays ?? 0),
@@ -237,8 +284,8 @@ export function mostRecurring(constats: readonly PublicConstat[], timeZone: stri
 
 /** "constaté 4 fois en 110 jours" for a card, or `null` for a defect seen once. */
 export function recurrenceLabel(recurrence: Recurrence): string | null {
-  if (recurrence.times < 2) {
+  if (recurrence.times < RECURRING_TIMES) {
     return null;
   }
-  return `constaté ${recurrence.times} fois en ${recurrence.spanDays} jours`;
+  return `constaté ${recurrence.times} fois en ${jours(recurrence.spanDays)}`;
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatDateTime } from '../../lib/labels';
-import { ageOf, recurrenceLabel, recurrenceOf, summaryOf } from '../../lib/indicators';
+import { ageOf, recurrenceLabel, recurrenceOf, sortRows, summaryOf, type Order } from '../../lib/indicators';
 import { openSinceLabel } from '../../lib/openSince';
 import { coverPhoto, fileUrl, type PublicConstat } from '../../lib/snapshot';
 import StatusBadge from './StatusBadge';
@@ -14,8 +14,6 @@ interface Props {
   /** The address of the dashboard. */
   dashboard: string;
 }
-
-type Order = 'oldest' | 'recurring' | 'recent';
 
 const ORDERS: { key: Order; label: string }[] = [
   { key: 'oldest', label: 'Les plus anciens' },
@@ -141,14 +139,10 @@ export default function PublicConstats({ data, detail, dashboard }: Readonly<Pro
     new Date(),
     state.snapshot.timeZone,
   );
-  const shown = rows
-    .filter((r) => !category || r.constat.categoryKey === category)
-    .sort((a, b) => {
-      if (order === 'recurring') {
-        return b.times - a.times || b.age - a.age;
-      }
-      return order === 'oldest' ? b.age - a.age : a.age - b.age;
-    });
+  const shown = sortRows(
+    rows.filter((r) => !category || r.constat.categoryKey === category),
+    order,
+  );
 
   return (
     <div className="space-y-4">
@@ -171,7 +165,8 @@ export default function PublicConstats({ data, detail, dashboard }: Readonly<Pro
         <span className="col-span-3 text-sm font-semibold underline">Voir le tableau de bord →</span>
       </a>
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Catégorie">
+      <fieldset className="-mx-4 flex min-w-0 gap-2 overflow-x-auto border-0 p-0 px-4 pb-1">
+        <legend className="sr-only">Catégorie</legend>
         <Pill active={category === ''} onClick={() => setCategory('')}>
           Toutes
         </Pill>
@@ -180,7 +175,7 @@ export default function PublicConstats({ data, detail, dashboard }: Readonly<Pro
             {label}
           </Pill>
         ))}
-      </div>
+      </fieldset>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600" aria-live="polite">
           {shown.length} constat{shown.length > 1 ? 's' : ''}

@@ -209,10 +209,10 @@ d'Adria qui les a déjà éprouvés :
 
 Un **tableau de bord public**, calculé dans le navigateur à partir de la photographie publiée (il
 reste en ligne back-end arrêté). Une « fois » est un jour où un défaut a été constaté : plusieurs
-photos du même jour comptent une fois ; un défaut constaté 3 fois ou plus « revient ». Déjà là
+photos du même jour comptent une fois ; un défaut constaté 2 fois ou plus « revient » (un seul seuil, partout). Déjà là
 (sur les données de la verticale 1) : les défauts ouverts, le plus ancien, l'ancienneté médiane, ceux
-qui reviennent et les constats des 30 derniers jours ; « Ce qui revient » (chaque défaut récidivant
-et ses jours de constat sur une frise des six derniers mois, avec l'intervalle moyen) ; les constats
+qui reviennent et les constats des 30 derniers jours ; « Ce qui revient » (les trois défauts ouverts qui
+reviennent le plus, avec leurs jours de constat sur une frise des six derniers mois et l'intervalle moyen) ; les constats
 mois par mois (nouveaux et revenus) ; un anneau par grande famille (sécurité et accès, équipements,
 propreté et hygiène, bâti et entretien) ; le poids de chaque catégorie et de chaque lieu, rechutes
 comprises ; l'ancienneté par tranche. Chaque graphique donne ses chiffres en tableau.
@@ -266,8 +266,7 @@ back-end tombe, une partie du site tombe avec lui, au hasard.
 On fait donc l'inverse : **le back-end publie**. À chaque changement d'un constat publié, il écrit
 une **photographie des données publiques** chez Cloudflare :
 
-- `constats.json` : les constats publiés, leur frise, leur statut, les indicateurs du tableau de
-  bord, et la date de publication (« à jour au 27/11 à 14:05 ») ;
+- `constats.json` : les constats publiés, leur frise, leur statut, et la date de publication (« à jour au 27/11 à 14:05 ») ; les indicateurs du tableau de bord en sont calculés dans le navigateur (§ 8) ;
 - les photos publiées (réduites, sans GPS) et leurs vignettes, nommées par leur empreinte : elles ne
   changent jamais ; elles restent pourtant une journée au plus dans les caches, pour qu'une photo
   retirée de la page publique (un visage, un nom) ne reste pas visible longtemps.

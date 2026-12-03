@@ -119,7 +119,7 @@ test('@smoke the dashboard gives the figures of the building, charts with their 
   const recurring = page.getByRole('region', { name: 'Ce qui revient' });
   await expect(recurring).toContainText('Porte du hall forcée');
   await expect(recurring).toContainText('2 fois en 93 jours');
-  await expect(page.getByRole('img', { name: 'Répartition de 1 défauts' })).toBeVisible();
+  await expect(page.getByLabel('Répartition des défauts : 1 au total')).toBeVisible();
   const families = page.getByRole('region', { name: "De quoi il s'agit" });
   await expect(families.getByRole('listitem').filter({ hasText: 'Sécurité et accès' })).toContainText('1');
   // Every chart gives its figures in a table: colors never carry a value alone.

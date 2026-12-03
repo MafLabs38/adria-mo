@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { dayOf, recurrenceOf } from '../../lib/indicators';
+import { historyOf, jours, recurrenceOf } from '../../lib/indicators';
 import { formatDate, formatDateTime } from '../../lib/labels';
 import { daysOpen } from '../../lib/openSince';
-import { fileUrl, type PublicConstat, type PublicPiece } from '../../lib/snapshot';
+import { fileUrl, type PublicConstat } from '../../lib/snapshot';
 import StatusBadge from './StatusBadge';
 import { useSnapshot } from './useSnapshot';
 
@@ -82,10 +82,6 @@ export default function PublicConstatDetail({ data, list }: Readonly<Props>) {
   );
 }
 
-function daysLater(days: number): string {
-  return days === 1 ? '1 jour plus tard' : `${days} jours plus tard`;
-}
-
 function Figure({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="rounded-xl bg-white p-2 shadow-sm ring-1 ring-brand-100">
@@ -97,21 +93,14 @@ function Figure({ label, value }: Readonly<{ label: string; value: string }>) {
 
 /** The pieces grouped by the day they show, with the time elapsed between two days: the history of the defect. */
 function Timeline({ constat, data, timeZone }: Readonly<{ constat: PublicConstat; data: string; timeZone: string }>) {
-  const days = new Map<string, PublicPiece[]>();
-  for (const piece of constat.pieces) {
-    const day = dayOf(piece.observedAt, timeZone);
-    days.set(day, [...(days.get(day) ?? []), piece]);
-  }
-  const entries = [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const entries = historyOf(constat, timeZone);
   return (
     <section aria-labelledby="pieces-title">
       <h2 id="pieces-title" className="font-display text-xl font-bold text-brand-800">
         Historique
       </h2>
       <ol className="mt-3">
-        {entries.map(([day, pieces], index) => {
-          const previous = entries[index - 1]?.[0];
-          const gap = previous === undefined ? null : Math.round((Date.parse(day) - Date.parse(previous)) / 86_400_000);
+        {entries.map(({ day, pieces, gapDays }, index) => {
           return (
             <li key={day} className="relative border-l-2 border-brand-200 pb-5 pl-5 last:border-transparent">
               <span
@@ -119,7 +108,7 @@ function Timeline({ constat, data, timeZone }: Readonly<{ constat: PublicConstat
                 className="absolute top-1 -left-[7px] h-3 w-3 rounded-full bg-[var(--color-series-2)] ring-2 ring-brand-50"
               />
               <p className="text-sm font-semibold text-brand-900">
-                {index === 0 ? 'Premier constat' : `Constaté de nouveau, ${daysLater(gap ?? 0)}`}
+                {index === 0 ? 'Premier constat' : `Constaté de nouveau, ${jours(gapDays ?? 0)} plus tard`}
                 <span className="font-normal text-slate-600">
                   {' '}
                   · {formatDate(pieces[0]?.observedAt ?? day, timeZone)}

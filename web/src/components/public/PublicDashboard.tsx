@@ -7,6 +7,7 @@ import {
   byPlace,
   dayOf,
   mostRecurring,
+  RECURRING_TIMES,
   summaryOf,
   timesSeen,
   type Slice,
@@ -60,7 +61,11 @@ function Dashboard({ snapshot, detail }: Readonly<{ snapshot: Snapshot; detail: 
           {...(summary.oldest ? { hint: summary.oldest.constat.title } : {})}
         />
         <Tile label="Ancienneté médiane" value={days(summary.medianDays)} hint="la moitié des défauts dure plus" />
-        <Tile label="Défauts qui reviennent" value={String(summary.recurring)} hint="constatés 3 fois ou plus" />
+        <Tile
+          label="Défauts qui reviennent"
+          value={String(summary.recurring)}
+          hint={`constatés ${RECURRING_TIMES} fois ou plus`}
+        />
         <Tile label="Constats des 30 derniers jours" value={String(summary.lastThirtyDays)} />
       </div>
 

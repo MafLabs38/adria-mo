@@ -7,11 +7,15 @@ import {
   byMonth,
   byPlace,
   dayOf,
+  daysBetween,
+  historyOf,
   isOpen,
+  jours,
   MAX_SLICES,
   mostRecurring,
   recurrenceLabel,
   recurrenceOf,
+  sortRows,
   summaryOf,
   timesSeen,
 } from './indicators';
@@ -217,5 +221,57 @@ describe('breakdowns', () => {
 
     expect(mostRecurring(constats, paris).map((r) => r.constat.number)).toEqual([2, 3, 1]);
     expect(mostRecurring(constats, paris, 1)).toHaveLength(1);
+  });
+});
+
+describe('history of a defect', () => {
+  it('groups the pieces by day, oldest first whatever the order they come in, with the gap between two days', () => {
+    const door = constat(1, [
+      '2026-09-05T08:00:00Z',
+      '2026-08-04T06:40:00Z',
+      '2026-08-04T07:10:00Z',
+      '2026-09-06T08:00:00Z',
+    ]);
+
+    const history = historyOf(door, paris);
+
+    expect(history.map((sitting) => sitting.day)).toEqual(['2026-08-04', '2026-09-05', '2026-09-06']);
+    expect(history[0]?.pieces).toHaveLength(2);
+    expect(history.map((sitting) => sitting.gapDays)).toEqual([null, 32, 1]);
+  });
+
+  it('is empty for a constat without pieces', () => {
+    expect(historyOf(constat(1, []), paris)).toEqual([]);
+  });
+
+  it('writes a day count in the singular for one', () => {
+    expect(jours(1)).toBe('1 jour');
+    expect(jours(0)).toBe('0 jours');
+    expect(jours(93)).toBe('93 jours');
+    expect(daysBetween('2026-08-04', '2026-11-06')).toBe(94);
+  });
+});
+
+describe('sortRows', () => {
+  const rows = [
+    { name: 'a', age: 10, times: 1 },
+    { name: 'b', age: 50, times: 3 },
+    { name: 'c', age: 30, times: 3 },
+    { name: 'd', age: 70, times: 1 },
+  ];
+  const names = (order: 'oldest' | 'recurring' | 'recent') => sortRows(rows, order).map((row) => row.name);
+
+  it('puts the oldest first, or the most recent first', () => {
+    expect(names('oldest')).toEqual(['d', 'b', 'c', 'a']);
+    expect(names('recent')).toEqual(['a', 'c', 'b', 'd']);
+  });
+
+  it('puts the defects that come back most first, the oldest first among equals', () => {
+    expect(names('recurring')).toEqual(['b', 'c', 'd', 'a']);
+  });
+
+  it('leaves the list it was given as it was', () => {
+    sortRows(rows, 'recent');
+    expect(rows.map((row) => row.name)).toEqual(['a', 'b', 'c', 'd']);
   });
 });
