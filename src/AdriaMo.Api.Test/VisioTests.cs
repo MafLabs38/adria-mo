@@ -191,6 +191,31 @@ public sealed class VisioTests
     }
 
     [Fact]
+    public async Task A_blank_relay_secret_leaves_the_relay_out_like_a_missing_one()
+    {
+        var secret = Path.Join(Path.GetTempPath(), "adria-mo-turn-" + Guid.NewGuid().ToString("N"));
+        await File.WriteAllTextAsync(secret, " \n", Ct);
+        try
+        {
+            await using var factory = new VisioFactory(new()
+            {
+                ["Visio:TurnUrls"] = "turn:relais.exemple.test:3478",
+                ["Visio:TurnSecretFile"] = secret,
+            });
+            var eric = await factory.AdminAsync("eric");
+
+            var config = await eric.GetFromJsonAsync<ConfigDto>("/api/v1/visio/config", Ct);
+
+            config!.RelayUnavailable.Should().BeTrue();
+            config.IceServers.Should().BeEmpty();
+        }
+        finally
+        {
+            File.Delete(secret);
+        }
+    }
+
+    [Fact]
     public async Task Messages_waiting_for_a_browser_are_limited_and_the_oldest_are_dropped()
     {
         await using var factory = new VisioFactory();

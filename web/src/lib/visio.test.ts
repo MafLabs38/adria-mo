@@ -394,6 +394,18 @@ describe('VisioSession', () => {
     expect(h.connections[0]?.candidates).toEqual([{ candidate: 'early' }]);
   });
 
+  it('takes the browser out of the room again when it was left while the room was answering', async () => {
+    const h = harness();
+    h.joinWith([{ peerId: 'a', userName: 'eric' }]);
+
+    const joining = h.session.join(LOCAL);
+    await h.session.leave();
+    await joining;
+
+    expect(h.connections).toHaveLength(0);
+    expect(h.deleted.some((path) => path.endsWith('/visio/peers/me'))).toBe(true);
+  });
+
   it('asks only for what is new, and closes the link of someone who has left', async () => {
     const h = harness();
     h.joinWith([{ peerId: 'a', userName: 'eric' }]);

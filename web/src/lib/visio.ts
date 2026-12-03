@@ -229,6 +229,11 @@ export class VisioSession {
     this.local = local;
     const joined = await joinRoom(this.api);
     this.peerId = joined.peerId;
+    if (this.left) {
+      // Left while the room was answering: the room has the browser now, so it is taken out again.
+      await leaveRoom(this.api, joined.peerId).catch(() => undefined);
+      return;
+    }
     for (const peer of joined.peers) {
       this.person(peer);
       await this.link(peer.peerId).call(local);

@@ -72,3 +72,14 @@ test('a full room is said in French and leaves the lobby as it was', async ({ pa
   await expect(page.getByRole('alert')).toContainText('La salle est pleine : quatre personnes au plus.');
   await expect(page.getByRole('button', { name: 'Rejoindre la salle' })).toBeEnabled();
 });
+
+test('a relay that is set up wrong is said on the page, and the room stays usable', async ({ page }) => {
+  await mockBackend(page);
+  await page.route('**/api/v1/visio/config', (route) =>
+    route.fulfill({ json: { iceServers: [], maxParticipants: 4, occupants: [], relayUnavailable: true } }),
+  );
+  await page.goto('./admin/#/visio');
+
+  await expect(page.getByText('Le relais TURN est mal réglé')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rejoindre la salle' })).toBeEnabled();
+});

@@ -54,6 +54,7 @@ internal static class VisioEndpoints
         VisioRoom room,
         HttpContext http,
         TimeProvider time,
+        ILogger<VisioRoom> log,
         CancellationToken cancellationToken)
     {
         var visio = options.Value;
@@ -71,6 +72,7 @@ internal static class VisioEndpoints
             {
                 // A secret mounted wrong must not stop the room for people who need no relay.
                 relayUnavailable = true;
+                log.LogWarning("The relay secret file {File} cannot be read or is empty: the video room runs without the relay.", visio.TurnSecretFile);
             }
             else
             {
