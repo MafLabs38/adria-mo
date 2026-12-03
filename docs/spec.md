@@ -522,8 +522,8 @@ pas changé) et **très simple** : le public visé est peu à l'aise avec le num
    la signature compte alors. Ouvrir le lien ne confirme rien (un logiciel de messagerie qui ouvre les
    liens ne doit signer pour personne) ; le secret du lien est dans la partie `#` de l'adresse, qui ne
    va jamais dans un journal de serveur.
-3. Il reçoit un **reçu** : sa référence (`P4-0008`), la date et l'heure, **l'empreinte du texte signé**
-   (SHA-256), et un lien pour **retirer** sa signature. Le retrait **efface** son nom et son adresse.
+3. Il reçoit un **reçu** : sa référence (`P4-0008`), la date et l'heure, **le code de contrôle du texte
+   signé** (son empreinte SHA-256), et un lien pour **retirer** sa signature. Le retrait **efface** son nom et son adresse.
 
 Les phrases sont courtes, les caractères grands, un seul bouton par écran, chaque erreur dite sous le
 champ en français simple. La page ne contient aucune règle de validation : c'est le back-end qui juge et
@@ -533,7 +533,7 @@ dont les codes sont traduits.
 
 - Le texte est **figé à l'ouverture**, avec son empreinte (titre et texte, fins de ligne et espaces de
   bord ignorés) : si un seul mot change, l'empreinte change. Elle est sur la page, dans chaque reçu et
-  dans la liste remise.
+  dans la liste remise, sous le nom de **« code de contrôle »** (le mot « SHA-256 » n'y paraît pas).
 - Chaque signature a une **référence**, une **date de confirmation** et l'**adresse confirmée** (une
   seule signature par adresse et par pétition).
 - La **liste à remettre** (imprimée ou enregistrée en PDF par le navigateur) porte le texte, chaque
