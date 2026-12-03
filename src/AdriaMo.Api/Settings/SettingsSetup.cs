@@ -37,6 +37,10 @@ internal static class SettingsSetup
                 o => o.PublicBaseUrl is not { } text
                     || (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && !text.EndsWith('/')),
                 "Mail:PublicUrl is an http(s) address without a trailing slash.")
+            .Validate(
+                o => o.AdminBaseUrl is not { } text
+                    || (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && !text.EndsWith('/')),
+                "Mail:AdminUrl is an http(s) address without a trailing slash.")
             .ValidateOnStart();
         services.AddOptions<PetitionOptions>()
             .Bind(configuration.GetSection(PetitionOptions.Section))
