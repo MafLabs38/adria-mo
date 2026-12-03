@@ -62,16 +62,18 @@ function unavailableText(failed: boolean): string {
     : 'Il n’y a pas de pétition à cette adresse.';
 }
 
-function Notice({ tone, children }: Readonly<{ tone: 'good' | 'bad' | 'info'; children: React.ReactNode }>) {
-  const colours = {
-    good: 'bg-brand-50 text-brand-900 ring-brand-200',
-    bad: 'bg-red-50 text-red-900 ring-red-200',
-    info: 'bg-slate-50 text-slate-800 ring-slate-200',
-  };
+function Notice({ tone, children }: Readonly<{ tone: 'good' | 'bad'; children: React.ReactNode }>) {
+  if (tone === 'bad') {
+    return (
+      <div role="alert" className="rounded-2xl bg-red-50 p-4 text-lg text-red-900 ring-1 ring-red-200">
+        {children}
+      </div>
+    );
+  }
   return (
-    <div role={tone === 'bad' ? 'alert' : 'status'} className={`rounded-2xl p-4 text-lg ring-1 ${colours[tone]}`}>
+    <output className="block rounded-2xl bg-brand-50 p-4 text-lg text-brand-900 ring-1 ring-brand-200">
       {children}
-    </div>
+    </output>
   );
 }
 
@@ -208,7 +210,7 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
       {/* A field no person sees or reaches: only a robot fills it. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>
-          Ne pas remplir
+          <span>Ne pas remplir</span>
           <input
             tabIndex={-1}
             autoComplete="off"

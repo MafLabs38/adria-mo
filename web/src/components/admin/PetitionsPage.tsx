@@ -36,8 +36,8 @@ function PetitionForm({
       const body = { title, text };
       await (petition ? api.put(`/petitions/${petition.id}`, body) : api.post('/petitions', body));
       onSaved();
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     } finally {
       setBusy(false);
     }
@@ -49,8 +49,8 @@ function PetitionForm({
       try {
         await api.delete(`/petitions/${petition.id}`);
         onSaved();
-      } catch (failure) {
-        setError(failure);
+      } catch (error_) {
+        setError(error_);
         setBusy(false);
       }
     }
@@ -60,7 +60,7 @@ function PetitionForm({
     <Panel title={petition ? 'Modifier la pétition' : 'Nouvelle pétition'}>
       <form onSubmit={(event) => void save(event)} className="space-y-3" noValidate>
         <label className="block font-medium">
-          Titre
+          <span>Titre</span>
           <input
             className={inputClass}
             value={title}
@@ -72,7 +72,7 @@ function PetitionForm({
           <p className="text-sm text-red-800">Le titre est obligatoire (120 caractères au plus).</p>
         ) : null}
         <label className="block font-medium">
-          Texte
+          <span>Texte</span>
           <textarea
             className={`${inputClass} min-h-48`}
             value={text}
@@ -129,8 +129,8 @@ function PaperForm({ api, petition, onAdded }: Readonly<{ api: Api; petition: Pe
       setLastName('');
       setPlace('');
       onAdded();
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     } finally {
       setBusy(false);
     }
@@ -146,15 +146,15 @@ function PaperForm({ api, petition, onAdded }: Readonly<{ api: Api; petition: Pe
       <p className="font-semibold">Ajouter une signature recueillie sur papier</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="block text-sm font-medium">
-          Prénom
+          <span>Prénom</span>
           <input className={inputClass} value={firstName} onChange={(event) => setFirstName(event.target.value)} />
         </label>
         <label className="block text-sm font-medium">
-          Nom
+          <span>Nom</span>
           <input className={inputClass} value={lastName} onChange={(event) => setLastName(event.target.value)} />
         </label>
         <label className="block text-sm font-medium">
-          Cage, étage (facultatif)
+          <span>Cage, étage (facultatif)</span>
           <input className={inputClass} value={place} onChange={(event) => setPlace(event.target.value)} />
         </label>
       </div>
@@ -188,8 +188,8 @@ function Signatures({
       try {
         await api.delete(`/petitions/${petition.id}/signatures/${line.id}`);
         onChanged();
-      } catch (failure) {
-        setError(failure);
+      } catch (error_) {
+        setError(error_);
       }
     }
   }
@@ -246,8 +246,8 @@ function Item({
       try {
         await api.post(`/petitions/${petition.id}/${action}`);
         onChanged();
-      } catch (failure) {
-        setError(failure);
+      } catch (error_) {
+        setError(error_);
       }
     }
   }
@@ -327,8 +327,8 @@ export default function PetitionsPage({ api, timeZone }: Readonly<{ api: Api; ti
   async function showReport(petition: PetitionAdmin) {
     try {
       setReport(await api.get<Report>(`/petitions/${petition.id}/report`));
-    } catch (failure) {
-      setError(failure);
+    } catch (error_) {
+      setError(error_);
     }
   }
 
