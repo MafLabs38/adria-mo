@@ -19,7 +19,7 @@ interface Media {
   screen: MediaStreamTrack | null;
 }
 
-const NO_MEDIA: Media = { stream: null, audio: null, camera: null, screen: null };
+const newMedia = (): Media => ({ stream: null, audio: null, camera: null, screen: null });
 
 function tracksOf(media: Media): LocalTracks {
   return { audio: media.audio, video: media.screen ?? media.camera };
@@ -69,7 +69,9 @@ export function useVisioRoom(api: Api) {
   const [sharing, setSharing] = useState(false);
   const [has, setHas] = useState({ microphone: false, camera: false });
   const session = useRef<VisioSession | null>(null);
-  const media = useRef<Media>(NO_MEDIA);
+  const media = useRef<Media>(newMedia());
+  /** Counts the entries and the leaves: an entry that ends after a leave must undo itself. */
+  const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const config = useOccupants(api, phase === 'idle', setError);
 
@@ -82,7 +84,8 @@ export function useVisioRoom(api: Api) {
     session.current?.leave().catch(() => undefined);
     session.current = null;
     stopAll(media.current);
-    media.current = NO_MEDIA;
+    media.current = newMedia();
+    attempt.current += 1;
   }, []);
   useEffect(() => teardown, [teardown]);
 
@@ -101,6 +104,7 @@ export function useVisioRoom(api: Api) {
   );
 
   const join = async () => {
+    const mine = attempt.current;
     setPhase('joining');
     setError(null);
     setNotice(null);
@@ -108,6 +112,11 @@ export function useVisioRoom(api: Api) {
       const current = config ?? (await loadVisioConfig(api));
       const devices = await openDevices(navigator.mediaDevices);
       const stream = devices.stream;
+      if (mine !== attempt.current) {
+        // Left (or the page closed) while the browser was asking for the camera.
+        stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
       media.current = {
         stream,
         audio: stream?.getAudioTracks()[0] ?? null,
@@ -128,12 +137,17 @@ export function useVisioRoom(api: Api) {
       });
       session.current = room;
       await room.join(tracksOf(media.current));
+      if (mine !== attempt.current) {
+        return;
+      }
       // A failed look is tried again at the next one.
       timer.current = globalThis.setInterval(() => room.tick().catch(() => undefined), VISIO_POLL_MS);
       setPhase('in');
-    } catch (failure) {
-      backToStart();
-      setError(failure);
+    } catch (error_) {
+      if (mine === attempt.current) {
+        backToStart();
+        setError(error_);
+      }
     }
   };
 
@@ -161,9 +175,14 @@ export function useVisioRoom(api: Api) {
 
   const startSharing = async () => {
     try {
+      const mine = attempt.current;
       const display = await navigator.mediaDevices.getDisplayMedia({ video: true });
       const screen = display.getVideoTracks()[0];
       if (!screen) {
+        return;
+      }
+      if (mine !== attempt.current) {
+        screen.stop();
         return;
       }
       screen.addEventListener('ended', stopSharing);
@@ -187,6 +206,7 @@ export function useVisioRoom(api: Api) {
     sharing,
     has,
     occupants: config?.occupants ?? [],
+    relayUnavailable: config?.relayUnavailable ?? false,
     maxParticipants: config?.maxParticipants ?? 4,
     canShare: typeof navigator.mediaDevices?.getDisplayMedia === 'function',
     join: () => void join(),

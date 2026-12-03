@@ -18,6 +18,8 @@ export interface VisioConfig {
   iceServers: IceServer[];
   maxParticipants: number;
   occupants: string[];
+  /** The relay is set up but its secret cannot be read: the room works without it. */
+  relayUnavailable: boolean;
 }
 
 export interface VisioPeer {
@@ -213,8 +215,6 @@ export class VisioSession {
   private local: LocalTracks = { audio: null, video: null };
   private readonly links = new Map<string, PeerLink>();
   private readonly people = new Map<string, Participant>();
-  /** The addresses that came before the offer they belong to (messages may cross on the way). */
-  private readonly early = new Map<string, VisioSignal[]>();
   private sending: Promise<unknown> = Promise.resolve();
   private left = false;
 
@@ -263,7 +263,11 @@ export class VisioSession {
     }
     for (const signal of news.signals) {
       this.after = Math.max(this.after, signal.id);
-      await this.handle(signal);
+      try {
+        await this.handle(signal);
+      } catch {
+        // A message this browser cannot use must not hide the ones after it.
+      }
     }
     this.publish();
   }
@@ -292,25 +296,13 @@ export class VisioSession {
     }
     this.links.clear();
     this.people.clear();
-    this.early.clear();
     this.publish();
   }
 
   private async handle(signal: VisioSignal): Promise<void> {
-    let link = this.links.get(signal.from);
-    if (!link && signal.type === 'offer') {
-      link = this.link(signal.from);
-    }
-    if (!link) {
-      const waiting = this.early.get(signal.from) ?? [];
-      waiting.push(signal);
-      this.early.set(signal.from, waiting);
-      return;
-    }
-    await link.receive(signal.type, signal.data, this.local);
-    for (const later of this.early.get(signal.from)?.splice(0) ?? []) {
-      await link.receive(later.type, later.data, this.local);
-    }
+    // Only people known to be in the room; the link keeps the addresses that come before their offer.
+    const link = this.links.get(signal.from) ?? (this.people.has(signal.from) ? this.link(signal.from) : null);
+    await link?.receive(signal.type, signal.data, this.local);
   }
 
   private person(peer: VisioPeer): Participant {
@@ -350,7 +342,6 @@ export class VisioSession {
     this.links.get(peerId)?.close();
     this.links.delete(peerId);
     this.people.delete(peerId);
-    this.early.delete(peerId);
   }
 
   private publish(): void {

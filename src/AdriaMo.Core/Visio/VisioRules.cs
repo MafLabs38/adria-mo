@@ -22,6 +22,28 @@ public static class VisioRules
     /// <summary>The kinds of signalling message: the offer, the answer, and the network addresses found on the way.</summary>
     public static IReadOnlyList<string> SignalTypes { get; } = ["offer", "answer", "candidate"];
 
+    /// <summary>How long a credential for the relay stays valid: a call, not a standing login.</summary>
+    public static TimeSpan RelayCredentialLifetime { get; } = TimeSpan.FromHours(8);
+
+    /// <summary>
+    /// A credential for a TURN relay set up the usual way (coturn's <c>use-auth-secret</c>): the login is the instant it expires and
+    /// the account, and the password is the HMAC of that login with the secret shared with the relay. The relay needs no list of
+    /// accounts, and a credential taken from a browser stops working by itself.
+    /// </summary>
+    /// <param name="secret">The secret shared with the relay.</param>
+    /// <param name="userName">The account the credential is given to.</param>
+    /// <param name="now">The instant now.</param>
+    /// <returns>The login and the password.</returns>
+    public static (string UserName, string Credential) RelayCredential(string secret, string userName, DateTimeOffset now)
+    {
+        var login = $"{(now + RelayCredentialLifetime).ToUnixTimeSeconds()}:{userName}";
+        // The relay (coturn) requires HMAC-SHA1 for this scheme: it is a message code under a shared secret, not a password hash.
+#pragma warning disable CA5350, S4790 // Do Not Use Weak Cryptographic Algorithms
+        var code = System.Security.Cryptography.HMACSHA1.HashData(System.Text.Encoding.UTF8.GetBytes(secret), System.Text.Encoding.UTF8.GetBytes(login));
+#pragma warning restore CA5350, S4790
+        return (login, Convert.ToBase64String(code));
+    }
+
     /// <summary>Checks a signalling message.</summary>
     /// <param name="type">The kind of message.</param>
     /// <param name="data">What it carries, as text.</param>

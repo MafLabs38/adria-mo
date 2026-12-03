@@ -1,6 +1,5 @@
 using AdriaMo.Api.Accounts;
 using AdriaMo.Api.Data;
-using AdriaMo.Api.Mails;
 using AdriaMo.Api.Settings;
 using AdriaMo.Core.Visio;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -19,7 +18,8 @@ internal sealed record VisioIceServer(string[] Urls, string? UserName, string? C
 /// <param name="IceServers">The STUN and TURN servers, possibly none.</param>
 /// <param name="MaxParticipants">The most people in the room.</param>
 /// <param name="Occupants">Who is in the room now.</param>
-internal sealed record VisioConfig(IReadOnlyList<VisioIceServer> IceServers, int MaxParticipants, IReadOnlyList<string> Occupants);
+/// <param name="RelayUnavailable">Whether a relay is set but could not be used (its secret cannot be read): the room works without it.</param>
+internal sealed record VisioConfig(IReadOnlyList<VisioIceServer> IceServers, int MaxParticipants, IReadOnlyList<string> Occupants, bool RelayUnavailable);
 
 /// <summary>The answer to joining.</summary>
 /// <param name="PeerId">The identifier of this browser tab in the room.</param>
@@ -49,7 +49,12 @@ internal static class VisioEndpoints
         return api;
     }
 
-    private static async Task<Ok<VisioConfig>> ConfigAsync(IOptions<VisioOptions> options, VisioRoom room, CancellationToken cancellationToken)
+    private static async Task<Ok<VisioConfig>> ConfigAsync(
+        IOptions<VisioOptions> options,
+        VisioRoom room,
+        HttpContext http,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         var visio = options.Value;
         var servers = new List<VisioIceServer>();
@@ -58,13 +63,36 @@ internal static class VisioEndpoints
             servers.Add(new VisioIceServer([.. visio.Stun()], null, null));
         }
 
+        var relayUnavailable = false;
         if (visio.Turn().Count > 0)
         {
-            var password = await SmtpMailTransport.ReadPasswordAsync(visio.TurnPasswordFile!, cancellationToken);
-            servers.Add(new VisioIceServer([.. visio.Turn()], visio.TurnUserName, password));
+            var secret = await ReadSecretAsync(visio.TurnSecretFile!, cancellationToken);
+            if (secret is null)
+            {
+                // A secret mounted wrong must not stop the room for people who need no relay.
+                relayUnavailable = true;
+            }
+            else
+            {
+                var (login, credential) = VisioRules.RelayCredential(secret, http.User.Identity?.Name ?? "", time.GetUtcNow());
+                servers.Add(new VisioIceServer([.. visio.Turn()], login, credential));
+            }
         }
 
-        return TypedResults.Ok(new VisioConfig(servers, VisioRules.MaxParticipants, room.Occupants()));
+        return TypedResults.Ok(new VisioConfig(servers, VisioRules.MaxParticipants, room.Occupants(), relayUnavailable));
+    }
+
+    private static async Task<string?> ReadSecretAsync(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var secret = (await File.ReadAllTextAsync(file, cancellationToken)).Trim();
+            return secret.Length == 0 ? null : secret;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static Results<Ok<VisioJoined>, Conflict<string>> Join(HttpContext http, UserManager<AdriaMoUser> users, VisioRoom room)
@@ -91,8 +119,9 @@ internal static class VisioEndpoints
             return TypedResults.ValidationProblem(check.ToDictionary(e => e.Key, e => e.Value));
         }
 
-        var result = room.Send(peerId, users.GetUserId(http.User)!, request.To ?? "", request.Type!, request.Data!);
-        return result == VisioSendResult.Sent ? TypedResults.NoContent() : TypedResults.NotFound();
+        return room.Send(peerId, users.GetUserId(http.User)!, request.To ?? "", request.Type!, request.Data!)
+            ? TypedResults.NoContent()
+            : TypedResults.NotFound();
     }
 
     private static NoContent Leave(string peerId, HttpContext http, UserManager<AdriaMoUser> users, VisioRoom room)

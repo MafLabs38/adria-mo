@@ -17,6 +17,7 @@ Nothing of the maintainer's machine is in this folder. A start script outside th
 | `ADRIAMO_SITE` | the built front (default `../../web/dist`) |
 | `ADRIAMO_PUBLIC_URL` | the address of the public page, without a trailing slash: the links to the constats in the mails (none when unset) |
 | `ADRIAMO_ADMIN_URL` | the address of the administration, without a trailing slash and with its path (for example `https://host.example/admin`): the link of the reminder mails of the messaging (none when unset) |
+| `ADRIAMO_STUN_URLS` | the STUN servers of the video room (`stun:host:port`, comma separated); unset, two browsers on the same network still find each other (no public server is chosen for you) |
 | `ADRIAMO_MAIL_HOST` | `mail`, the catcher of the `mail` profile, to set the back end up to send to it; unset, mail is not set up and nothing is sent (the sandbox of the pipeline) |
 | `ADRIAMO_MAIL_PORT`, `ADRIAMO_MAIL_FROM` | the port of the mail catcher page (default `8492`) and the sender address of the mails (default `adria-mo@sandbox.invalid`) |
 | `ADRIAMO_TRUSTED_PROXY` | the address of the HTTPS proxy in front of the port, the only one whose `X-Forwarded-For` is believed (the login limit is per client address); default `127.0.0.1/32`, nothing trusted |

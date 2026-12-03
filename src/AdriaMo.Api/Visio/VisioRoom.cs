@@ -21,19 +21,6 @@ internal sealed record VisioSignal(int Id, string From, string Type, string Data
 /// <param name="Signals">The messages for it since the last it had.</param>
 internal sealed record VisioNews(IReadOnlyList<VisioPeer> Peers, IReadOnlyList<VisioSignal> Signals);
 
-/// <summary>What happens to a signalling message.</summary>
-internal enum VisioSendResult
-{
-    /// <summary>It is waiting for its addressee.</summary>
-    Sent,
-
-    /// <summary>The sender is not in the room, or is not this account's.</summary>
-    UnknownSender,
-
-    /// <summary>The addressee has left.</summary>
-    UnknownTarget,
-}
-
 /// <summary>
 /// The room of the administrators' video calls (spec §16), kept in memory: it is a meeting place, not a record, and a restart
 /// empties it. It holds who is in and the signalling messages in transit; the pictures never come here.
@@ -111,8 +98,8 @@ internal sealed class VisioRoom(TimeProvider time)
     /// <param name="to">The addressee's browser tab.</param>
     /// <param name="type">The kind of message.</param>
     /// <param name="data">What it carries.</param>
-    /// <returns>What became of it.</returns>
-    public VisioSendResult Send(string peerId, string userId, string to, string type, string data)
+    /// <returns><c>true</c> when it is waiting for its addressee; <c>false</c> when the sender or the addressee is not in the room.</returns>
+    public bool Send(string peerId, string userId, string to, string type, string data)
     {
         lock (_gate)
         {
@@ -120,13 +107,13 @@ internal sealed class VisioRoom(TimeProvider time)
             Purge(now);
             if (!_peers.TryGetValue(peerId, out var sender) || sender.UserId != userId)
             {
-                return VisioSendResult.UnknownSender;
+                return false;
             }
 
             sender.LastSeen = now;
             if (to == peerId || !_peers.TryGetValue(to, out var target))
             {
-                return VisioSendResult.UnknownTarget;
+                return false;
             }
 
             target.Queue.Add(new VisioSignal(++_lastSignal, peerId, type, data));
@@ -135,7 +122,7 @@ internal sealed class VisioRoom(TimeProvider time)
                 target.Queue.RemoveRange(0, target.Queue.Count - VisioRules.MaxQueuedSignals);
             }
 
-            return VisioSendResult.Sent;
+            return true;
         }
     }
 

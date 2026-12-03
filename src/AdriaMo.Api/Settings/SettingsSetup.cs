@@ -59,9 +59,8 @@ internal static class SettingsSetup
                 o => o.Turn().All(u => u.StartsWith("turn:", StringComparison.Ordinal) || u.StartsWith("turns:", StringComparison.Ordinal)),
                 "Visio:TurnUrls are turn: or turns: addresses.")
             .Validate(
-                o => (o.Turn().Count == 0) == string.IsNullOrWhiteSpace(o.TurnUserName)
-                    && string.IsNullOrWhiteSpace(o.TurnUserName) == string.IsNullOrWhiteSpace(o.TurnPasswordFile),
-                "Visio:TurnUrls, Visio:TurnUserName and Visio:TurnPasswordFile go together.")
+                o => (o.Turn().Count == 0) == string.IsNullOrWhiteSpace(o.TurnSecretFile),
+                "Visio:TurnUrls and Visio:TurnSecretFile go together.")
             .ValidateOnStart();
         services.AddOptions<NetworkOptions>().Bind(configuration.GetSection(NetworkOptions.Section));
         return services;

@@ -180,11 +180,11 @@ internal sealed class VisioOptions
     /// <summary>The TURN relays, <c>turn:host:port</c> or <c>turns:host:port</c> addresses separated by commas or spaces; empty for none.</summary>
     public string? TurnUrls { get; set; }
 
-    /// <summary>The login on the relay.</summary>
-    public string? TurnUserName { get; set; }
-
-    /// <summary>The file holding the password of that login (a mounted secret, read at each request).</summary>
-    public string? TurnPasswordFile { get; set; }
+    /// <summary>
+    /// The file holding the secret shared with the relay (coturn's <c>static-auth-secret</c>, a mounted secret read at each request):
+    /// each administrator is given a credential that expires after a few hours, never the secret itself.
+    /// </summary>
+    public string? TurnSecretFile { get; set; }
 
     /// <summary>The STUN addresses, one by one.</summary>
     /// <returns>The addresses.</returns>

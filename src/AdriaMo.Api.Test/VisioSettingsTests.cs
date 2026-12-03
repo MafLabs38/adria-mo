@@ -9,30 +9,29 @@ namespace AdriaMo.Api.Test;
 public sealed class VisioSettingsTests
 {
     [Theory]
-    [InlineData("Visio:StunUrls", "http://exemple.test:3478")]
-    [InlineData("Visio:StunUrls", "stun:a.exemple.test:3478, turn:b.exemple.test")]
-    [InlineData("Visio:TurnUrls", "stun:exemple.test")]
-    public void Addresses_of_the_wrong_kind_are_refused(string key, string value)
+    [InlineData("http://exemple.test:3478")]
+    [InlineData("stun:a.exemple.test:3478, turn:b.exemple.test")]
+    public void A_stun_address_of_the_wrong_kind_is_refused(string value)
     {
-        var read = () => VisioSettings(new() { [key] = value, ["Visio:TurnUserName"] = "x", ["Visio:TurnPasswordFile"] = "/run/secrets/turn" });
-
-        read.Should().Throw<OptionsValidationException>();
-    }
-
-    [Theory]
-    [InlineData("Visio:TurnUrls", "turn:relais.exemple.test:3478", "Visio:TurnUserName", "")]
-    [InlineData("Visio:TurnUserName", "essai", "Visio:TurnUrls", "")]
-    public void A_relay_needs_its_addresses_and_its_login_together(string key, string value, string otherKey, string otherValue)
-    {
-        var read = () => VisioSettings(new() { [key] = value, [otherKey] = otherValue, ["Visio:TurnPasswordFile"] = "/run/secrets/turn" });
+        var read = () => VisioSettings(new() { ["Visio:StunUrls"] = value });
 
         read.Should().Throw<OptionsValidationException>();
     }
 
     [Fact]
-    public void A_login_on_the_relay_needs_a_password_file()
+    public void A_relay_address_of_the_wrong_kind_is_refused()
     {
-        var read = () => VisioSettings(new() { ["Visio:TurnUrls"] = "turn:relais.exemple.test", ["Visio:TurnUserName"] = "essai" });
+        var read = () => VisioSettings(new() { ["Visio:TurnUrls"] = "stun:exemple.test", ["Visio:TurnSecretFile"] = "/run/secrets/turn" });
+
+        read.Should().Throw<OptionsValidationException>();
+    }
+
+    [Theory]
+    [InlineData("Visio:TurnUrls", "turn:relais.exemple.test:3478", "Visio:TurnSecretFile", "")]
+    [InlineData("Visio:TurnSecretFile", "/run/secrets/turn", "Visio:TurnUrls", "")]
+    public void A_relay_needs_its_addresses_and_its_secret_together(string key, string value, string otherKey, string otherValue)
+    {
+        var read = () => VisioSettings(new() { [key] = value, [otherKey] = otherValue });
 
         read.Should().Throw<OptionsValidationException>();
     }
@@ -41,20 +40,19 @@ public sealed class VisioSettingsTests
     public void Nothing_set_or_blank_variables_mean_no_server()
     {
         VisioSettings([]).Stun().Should().BeEmpty();
-        var blank = VisioSettings(new() { ["Visio:StunUrls"] = " ", ["Visio:TurnUrls"] = "", ["Visio:TurnUserName"] = "" });
+        var blank = VisioSettings(new() { ["Visio:StunUrls"] = " ", ["Visio:TurnUrls"] = "", ["Visio:TurnSecretFile"] = "" });
         blank.Stun().Should().BeEmpty();
         blank.Turn().Should().BeEmpty();
     }
 
     [Fact]
-    public void Addresses_are_split_on_commas_and_spaces_and_a_relay_is_accepted_with_its_login()
+    public void Addresses_are_split_on_commas_and_spaces_and_a_relay_is_accepted_with_its_secret()
     {
         var settings = VisioSettings(new()
         {
             ["Visio:StunUrls"] = "stun:a.exemple.test:3478, stuns:b.exemple.test:5349",
             ["Visio:TurnUrls"] = "turn:relais.exemple.test:3478 turns:relais.exemple.test:5349",
-            ["Visio:TurnUserName"] = "essai",
-            ["Visio:TurnPasswordFile"] = "/run/secrets/turn",
+            ["Visio:TurnSecretFile"] = "/run/secrets/turn",
         });
 
         settings.Stun().Should().Equal("stun:a.exemple.test:3478", "stuns:b.exemple.test:5349");

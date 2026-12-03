@@ -139,17 +139,17 @@ public sealed class VisioTests
         none!.IceServers.Should().BeEmpty();
         none.MaxParticipants.Should().Be(4);
         none.Occupants.Should().BeEmpty();
+        none.RelayUnavailable.Should().BeFalse();
 
         var secret = Path.Join(Path.GetTempPath(), "adria-mo-turn-" + Guid.NewGuid().ToString("N"));
-        await File.WriteAllTextAsync(secret, "motdepasserelais\n", Ct);
+        await File.WriteAllTextAsync(secret, "secret-du-relais\n", Ct);
         try
         {
             await using var configured = new VisioFactory(new()
             {
                 ["Visio:StunUrls"] = "stun:stun.exemple.test:3478",
                 ["Visio:TurnUrls"] = "turn:relais.exemple.test:3478",
-                ["Visio:TurnUserName"] = "adria",
-                ["Visio:TurnPasswordFile"] = secret,
+                ["Visio:TurnSecretFile"] = secret,
             });
             var marie = await configured.AdminAsync("marie");
             await Join(marie);
@@ -160,13 +160,53 @@ public sealed class VisioTests
             config.IceServers[0].Urls.Should().Equal("stun:stun.exemple.test:3478");
             config.IceServers[0].Credential.Should().BeNull();
             config.IceServers[1].Urls.Should().Equal("turn:relais.exemple.test:3478");
-            (config.IceServers[1].UserName, config.IceServers[1].Credential).Should().Be(("adria", "motdepasserelais"));
+            var expires = configured.Clock.GetUtcNow().AddHours(8).ToUnixTimeSeconds();
+            config.IceServers[1].UserName.Should().Be($"{expires}:marie");
+            config.IceServers[1].Credential.Should().NotBeNullOrEmpty().And.NotContain("secret-du-relais", "the secret itself never leaves the back end");
             config.Occupants.Should().Equal("marie");
+            config.RelayUnavailable.Should().BeFalse();
         }
         finally
         {
             File.Delete(secret);
         }
+    }
+
+    [Fact]
+    public async Task A_relay_secret_that_cannot_be_read_leaves_the_relay_out_and_says_so_without_stopping_the_room()
+    {
+        await using var factory = new VisioFactory(new()
+        {
+            ["Visio:StunUrls"] = "stun:stun.exemple.test:3478",
+            ["Visio:TurnUrls"] = "turn:relais.exemple.test:3478",
+            ["Visio:TurnSecretFile"] = Path.Join(Path.GetTempPath(), "adria-mo-no-such-secret"),
+        });
+        var eric = await factory.AdminAsync("eric");
+
+        var config = await eric.GetFromJsonAsync<ConfigDto>("/api/v1/visio/config", Ct);
+
+        config!.RelayUnavailable.Should().BeTrue();
+        config.IceServers.Should().ContainSingle().Which.Urls.Should().Equal("stun:stun.exemple.test:3478");
+        (await eric.PostAsync("/api/v1/visio/peers", null, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Messages_waiting_for_a_browser_are_limited_and_the_oldest_are_dropped()
+    {
+        await using var factory = new VisioFactory();
+        var eric = await factory.AdminAsync("eric");
+        var marie = await factory.AdminAsync("marie");
+        var (a, b) = (await Join(eric), await Join(marie));
+        for (var i = 1; i <= 201; i++)
+        {
+            (await Signal(marie, b.PeerId, a.PeerId, "candidate", $"c{i}")).EnsureSuccessStatusCode();
+        }
+
+        var waiting = (await Poll(eric, a.PeerId, 0)).Signals;
+
+        waiting.Should().HaveCount(200);
+        waiting[0].Data.Should().Be("c2", "the oldest was dropped");
+        waiting[^1].Data.Should().Be("c201");
     }
 
     private static async Task<Joined> Join(HttpClient client)
@@ -192,7 +232,7 @@ public sealed class VisioTests
 
     private sealed record IceServer(string[] Urls, string? UserName, string? Credential);
 
-    private sealed record ConfigDto(IceServer[] IceServers, int MaxParticipants, string[] Occupants);
+    private sealed record ConfigDto(IceServer[] IceServers, int MaxParticipants, string[] Occupants, bool RelayUnavailable);
 
     private sealed class VisioFactory(Dictionary<string, string?>? settings = null) : AdriaMoFactory
     {

@@ -469,7 +469,7 @@ coûts s'y brancheront ensuite. Les destinataires chez le bailleur se saisissent
 
 Décidé le 2026-12-03 (messagerie, § 15) : une **messagerie réservée aux administrateurs**, d'abord un fil
 commun très simple, avec un rappel par mail facultatif quand des messages restent sans lecture ; pas de message
-venu des voisins, pas de Jitsi ; la visio avec partage d'écran sera intégrée plus tard, dans le navigateur.
+venu des voisins, pas de Jitsi ; la visio avec partage d'écran est au § 16, dans le navigateur.
 
 Décidé le 2026-12-03 (visio, § 16) : la visio est **dans l'application**, en WebRTC entre navigateurs, sans Jitsi ni
 service tiers ; le back-end ne porte que les petits messages de mise en relation, jamais l'image ni le son.
@@ -677,7 +677,7 @@ la visio n'est public (§ 10.2).
   « offre », « réponse » et « adresses réseau » que deux navigateurs s'échangent), gardée **en mémoire**
   (un redémarrage vide la salle). Le navigateur demande des nouvelles chaque seconde (relecture, pas de
   connexion permanente dans ce prototype) ; un navigateur silencieux depuis plus de 20 secondes sort de la
-  salle. Les messages sont limités (16 000 caractères, 200 en attente) et n'arrivent qu'à leur destinataire ;
+  salle. Les messages sont limités (16 384 caractères, 200 en attente, les plus anciens sont jetés) et n'arrivent qu'à leur destinataire ;
   personne ne peut agir pour le navigateur d'un autre compte. Le son et l'image ne passent jamais par le serveur
   (sauf par un relais TURN, s'il y en a un).
 - **Dans la page « Visio »** : la liste des personnes dans la salle, « Rejoindre la salle », puis une
@@ -690,9 +690,13 @@ la visio n'est public (§ 10.2).
 - **Réglages** : sans rien, deux navigateurs sur le même réseau se trouvent (le bac à sable). Par Internet
   il faut un serveur **STUN** : `ADRIAMO__VISIO__STUNURLS` (adresses `stun:hôte:port` séparées par des virgules).
   Quand un pare-feu bloque la liaison directe, un relais **TURN** (par exemple coturn, à installer à part) se
-  règle par `TURNURLS` (`turn:` ou `turns:`), `TURNUSERNAME` et `TURNPASSWORDFILE` (le mot de passe est lu dans
-  un **fichier monté**), qui vont ensemble. Aucun serveur STUN public n'est choisi par défaut : cela dirait
-  l'adresse des administrateurs à un tiers.
+  règle par `TURNURLS` (`turn:` ou `turns:`) et `TURNSECRETFILE` (le secret partagé du relais, lu dans un
+  **fichier monté**), qui vont ensemble. Le relais est réglé en `use-auth-secret` : l'application ne donne jamais
+  le secret au navigateur, elle lui remet un **identifiant éphémère** (valable huit heures, de la forme
+  `expiration:compte`, avec son mot de passe calculé par HMAC-SHA1 du secret). Un secret illisible laisse la
+  salle ouverte sans relais, et la page le dit. Le relais doit refuser les adresses privées et locales
+  (`denied-peer-ip` de coturn) : sans cela il ouvrirait un chemin vers le réseau de l'hébergeur. Aucun serveur
+  STUN public n'est choisi par défaut : cela dirait l'adresse des administrateurs à un tiers.
 - **Plus tard** : une connexion permanente (SSE) à la place de la relecture, la reprise d'une liaison coupée
   sans quitter la salle, et, si la salle doit dépasser quatre personnes, un serveur de médias.
 

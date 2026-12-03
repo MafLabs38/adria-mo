@@ -19,7 +19,7 @@ async function mockBackend(page: Page): Promise<Room> {
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: me }));
   await page.route('**/api/v1/chat/state', (route) => route.fulfill({ json: { unread: 0, lastReadMessageId: 0 } }));
   await page.route('**/api/v1/visio/config', (route) =>
-    route.fulfill({ json: { iceServers: [], maxParticipants: 4, occupants: room.occupants } }),
+    route.fulfill({ json: { iceServers: [], maxParticipants: 4, occupants: room.occupants, relayUnavailable: false } }),
   );
   await page.route('**/api/v1/visio/peers', (route) => route.fulfill({ json: { peerId: 'moi', peers: [] } }));
   await page.route('**/api/v1/visio/peers/moi?**', (route) =>
@@ -56,7 +56,7 @@ test('the lobby says who is in the room, and joining without camera says so', as
 
   await page.getByRole('button', { name: 'Quitter' }).click();
   await expect(page.getByRole('button', { name: 'Rejoindre la salle' })).toBeVisible();
-  expect(room.left).toContain('DELETE');
+  await expect.poll(() => room.left).toContain('DELETE');
   expect(errors).toEqual([]);
 });
 

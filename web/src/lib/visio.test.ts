@@ -101,6 +101,7 @@ describe('rtcConfiguration', () => {
       ],
       maxParticipants: 4,
       occupants: [],
+      relayUnavailable: false,
     };
 
     expect(rtcConfiguration(config).iceServers).toEqual([
@@ -292,7 +293,7 @@ describe('VisioSession', () => {
     });
     const session = new VisioSession(
       new Api('/api/v1', fetcher as typeof fetch),
-      { iceServers: [], maxParticipants: 4, occupants: [] },
+      { iceServers: [], maxParticipants: 4, occupants: [], relayUnavailable: false },
       {
         createConnection: () => {
           const connection = new FakeConnection();
@@ -374,7 +375,7 @@ describe('VisioSession', () => {
     expect((paul?.stream as unknown as { added: unknown[] }).added).toHaveLength(1);
   });
 
-  it('keeps the addresses that arrive before their offer and gives them once the link exists', async () => {
+  it('keeps the addresses that arrive before their offer and gives them once the offer is there', async () => {
     const h = harness();
     await h.session.join(LOCAL);
     h.news({
@@ -382,7 +383,7 @@ describe('VisioSession', () => {
       signals: [signal(1, 'c', 'candidate', { candidate: 'early' })],
     });
     await h.session.tick();
-    expect(h.connections).toHaveLength(0);
+    expect(h.connections[0]?.candidates).toEqual([]);
 
     h.news({
       peers: [{ peerId: 'c', userName: 'paul' }],
@@ -411,7 +412,34 @@ describe('VisioSession', () => {
     expect(h.shown.at(-1)).toEqual([]);
   });
 
-  it('ignores a message of someone it does not know, other than an offer', async () => {
+  it('does not let a message it cannot use hide the ones after it', async () => {
+    const h = harness();
+    h.joinWith([
+      { peerId: 'a', userName: 'eric' },
+      { peerId: 'b', userName: 'marie' },
+    ]);
+    await h.session.join(LOCAL);
+    const unreadable = h.connections[0];
+    if (unreadable) {
+      unreadable.setRemoteDescription = () => Promise.reject(new Error('unreadable'));
+    }
+    h.news({
+      peers: [
+        { peerId: 'a', userName: 'eric' },
+        { peerId: 'b', userName: 'marie' },
+      ],
+      signals: [
+        signal(1, 'a', 'answer', { type: 'answer', sdp: 'x' }),
+        signal(2, 'b', 'answer', { type: 'answer', sdp: 'y' }),
+      ],
+    });
+
+    await h.session.tick();
+
+    expect(h.connections[1]?.remoteDescription?.type).toBe('answer');
+  });
+
+  it('ignores a message of someone who is not in the room', async () => {
     const h = harness();
     await h.session.join(LOCAL);
     h.news({ peers: [], signals: [signal(1, 'ghost', 'answer', { type: 'answer', sdp: 'z' })] });

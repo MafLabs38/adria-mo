@@ -74,6 +74,12 @@ export default function VisioPage({ api }: Readonly<{ api: Api }>) {
       </p>
       <ErrorMessage error={room.error} />
       {room.notice ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{room.notice}</p> : null}
+      {room.relayUnavailable ? (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          Le relais TURN est mal réglé (son secret est illisible) : la visio marche, mais pas entre deux réseaux
+          stricts. Prévenez la personne qui gère le serveur.
+        </p>
+      ) : null}
       {room.phase === 'in' ? <InRoom room={room} /> : <Lobby room={room} />}
     </Panel>
   );

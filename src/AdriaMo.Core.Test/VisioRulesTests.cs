@@ -33,6 +33,32 @@ public sealed class VisioRulesTests
     }
 
     [Fact]
+    public void A_credential_for_the_relay_is_the_hmac_of_its_expiry_and_account_under_the_shared_secret()
+    {
+        // The value a coturn with `use-auth-secret` computes for this secret and this login, worked out apart (HMAC-SHA1, base 64).
+        var now = DateTimeOffset.FromUnixTimeSeconds(1796425200) - VisioRules.RelayCredentialLifetime;
+
+        var (userName, credential) = VisioRules.RelayCredential("secret-du-relais", "eric", now);
+
+        userName.Should().Be("1796425200:eric");
+        credential.Should().Be("Y9YfCNI6pNbi8CDTVS3TZZ9uxtY=");
+    }
+
+    [Fact]
+    public void A_credential_for_the_relay_expires_after_hours_and_differs_by_account_and_secret()
+    {
+        var now = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
+
+        var eric = VisioRules.RelayCredential("un secret", "eric", now);
+
+        VisioRules.RelayCredentialLifetime.Should().Be(TimeSpan.FromHours(8));
+        eric.UserName.Should().StartWith($"{(now + TimeSpan.FromHours(8)).ToUnixTimeSeconds()}:");
+        VisioRules.RelayCredential("un secret", "marie", now).Credential.Should().NotBe(eric.Credential);
+        VisioRules.RelayCredential("un autre secret", "eric", now).Credential.Should().NotBe(eric.Credential);
+        VisioRules.RelayCredential("un secret", "eric", now.AddHours(1)).UserName.Should().NotBe(eric.UserName);
+    }
+
+    [Fact]
     public void A_browser_is_in_the_room_until_it_has_been_silent_longer_than_the_limit()
     {
         var seen = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
