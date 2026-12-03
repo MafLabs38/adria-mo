@@ -314,7 +314,7 @@ non validée, aucun original de photo.
 **Une seule exception : signer une pétition (§ 14).** La page d'une pétition lit son texte et son nombre
 de signatures dans la photographie, comme le reste, et reste donc lisible back-end arrêté. Seules les
 actions du signataire (demander et résoudre le puzzle, demander à signer, confirmer, retirer) appellent
-l'API ; back-end arrêté, le formulaire dit « réessayez plus tard » et rien n'est enregistré. Ces
+l'API ; back-end arrêté, le formulaire dit de réessayer plus tard ou de signer sur papier, et rien n'est enregistré. Ces
 appels (cinq routes) sont les seuls ouverts sans compte : pas de cookie, l'en-tête propre à l'application exigé, et, quand la partie
 publique est servie depuis une autre adresse que le back-end, **un seul autre site autorisé**
 (`ADRIAMO__PETITIONS__PUBLICORIGIN`). Aucune autre route n'accepte de requête d'un autre site.
@@ -585,9 +585,12 @@ positions : un script saute). Un puzzle ne répond **qu'une fois**, juste ou fau
 des positions ; il vaut cinq minutes ; un ticket paie **une** signature. Une faute dans le formulaire ne
 coûte pas le puzzle (le ticket n'est dépensé qu'après la vérification des champs). Pas plus de 4 000
 puzzles en attente à la fois ; le tout est en mémoire (un redémarrage les oublie, la page en redemande un).
-C'est un garde-fou « maison », sans service extérieur : il arrête les robots qui remplissent un
-formulaire, pas un robot qui sait lire une image ; contre celui-là, la confirmation par mail, le plafond de
-mails et les limites ci-dessous restent les défenses.
+Le puzzle n'est demandé qu'au moment où le signataire commence à écrire dans le formulaire : lire la page ne
+coûte rien au back-end. C'est un garde-fou « maison », sans service extérieur, et il a des limites assumées :
+un robot qui devine au hasard passe environ une fois sur dix (la tolérance de 6 pixels sur une centaine de
+places possibles), et un robot qui sait lire l'image passe à coup sûr. Contre ceux-là, la confirmation par
+mail, le plafond de mails et les limites ci-dessous restent les défenses. Une personne qui ne voit pas
+l'écran ne peut pas le résoudre : elle signe sur papier auprès d'un administrateur.
 
 Aussi : un champ que personne ne voit (seul un robot le remplit) ; une limite de demandes par minute et par
 adresse IP (`ADRIAMO__PETITIONS__SIGNATURESPERMINUTE`, 10 par défaut ; le puzzle a une limite trois fois plus

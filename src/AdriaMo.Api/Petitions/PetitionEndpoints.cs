@@ -65,7 +65,7 @@ internal static class PetitionEndpoints
     private static Results<Ok<PuzzleTicketDto>, ProblemHttpResult> AnswerPuzzle(string id, PuzzleAnswer answer, PetitionPuzzles puzzles) =>
         puzzles.Answer(id, answer)
             ? TypedResults.Ok(new PuzzleTicketDto(id))
-            : Problem(StatusCodes.Status400BadRequest, "Puzzle", "Le puzzle n’est pas réussi.");
+            : PuzzleRefused();
 
     private static async Task<Results<Accepted, NotFound, ValidationProblem, ProblemHttpResult>> SignAsync(
         int id,
@@ -89,7 +89,7 @@ internal static class PetitionEndpoints
         // After the fields: a typo in the address does not cost the signer their puzzle.
         if (!puzzles.Spend(request.Ticket))
         {
-            return Problem(StatusCodes.Status400BadRequest, "Puzzle", "Le puzzle n’est pas réussi.");
+            return PuzzleRefused();
         }
 
         return await signing.RequestAsync(id, check, cancellationToken) switch
@@ -358,6 +358,8 @@ internal static class PetitionEndpoints
         var rows = await db.PetitionSignatures.AsNoTracking().Where(s => s.PetitionId == id).Select(s => new { Confirmed = s.ConfirmedAt != null, s.Source }).ToListAsync(cancellationToken);
         return new Counts(rows.Count(r => r.Confirmed), rows.Count(r => !r.Confirmed), rows.Count(r => r.Confirmed && r.Source == SignatureSource.Paper));
     }
+
+    private static ProblemHttpResult PuzzleRefused() => Problem(StatusCodes.Status400BadRequest, "Puzzle", "Le puzzle n’est pas réussi.");
 
     private static ProblemHttpResult Problem(int status, string code, string detail) =>
         TypedResults.Problem(detail: detail, statusCode: status, extensions: new Dictionary<string, object?> { ["errors"] = new Dictionary<string, string[]> { [""] = [code] } });

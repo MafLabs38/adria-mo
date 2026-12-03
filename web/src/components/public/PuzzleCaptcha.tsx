@@ -6,9 +6,11 @@ interface Props {
   api: Api;
   /** Called with the ticket when the piece fits, and with `null` when a new puzzle replaces a solved or a failed one. */
   onTicket: (ticket: string | null) => void;
+  /** The puzzle is fetched once this is true; before, its place is held empty so nothing moves when it appears. */
+  active: boolean;
 }
 
-type Phase = 'loading' | 'ready' | 'checking' | 'solved' | 'wrong' | 'unavailable';
+type Phase = 'idle' | 'loading' | 'ready' | 'checking' | 'solved' | 'wrong' | 'unavailable';
 
 /** The keyboard moves the piece by this many pixels of the picture. */
 const STEP = 6;
@@ -17,9 +19,9 @@ const STEP = 6;
  * The puzzle before the signature button (spec §14.5): slide the piece into its hole. It works with a finger, a mouse or the
  * arrow keys, and needs no reading.
  */
-export default function PuzzleCaptcha({ api, onTicket }: Readonly<Props>) {
+export default function PuzzleCaptcha({ api, onTicket, active }: Readonly<Props>) {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
-  const [phase, setPhase] = useState<Phase>('loading');
+  const [phase, setPhase] = useState<Phase>('idle');
   const [position, setShown] = useState(0);
   // The latest place of the piece, read when the finger lifts (a render may not have happened yet).
   const latest = useRef(0);
@@ -34,6 +36,9 @@ export default function PuzzleCaptcha({ api, onTicket }: Readonly<Props>) {
 
   // The first puzzle, when the page opens. A new one after a signature is a new component (the form changes its key).
   useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
     let current = true;
     fetchPuzzle(api).then(
       (next) => {
@@ -47,10 +52,11 @@ export default function PuzzleCaptcha({ api, onTicket }: Readonly<Props>) {
     return () => {
       current = false;
     };
-  }, [api]);
+  }, [api, active]);
 
   /** A wrong answer uses the puzzle up: a new one replaces it. */
   function replace() {
+    gesture.current = { startedAt: 0, moves: 0, from: 0, origin: 0 };
     setPhase('loading');
     setPosition(0);
     onTicket(null);
@@ -178,7 +184,7 @@ export default function PuzzleCaptcha({ api, onTicket }: Readonly<Props>) {
           aria-valuemin={0}
           aria-valuemax={puzzle ? maxPosition(puzzle) : 0}
           aria-valuenow={position}
-          aria-disabled={phase === 'solved' || phase === 'checking' || phase === 'loading'}
+          aria-disabled={phase === 'solved' || phase === 'checking' || phase === 'loading' || phase === 'idle'}
           onPointerDown={start}
           onPointerMove={move}
           onPointerUp={end}

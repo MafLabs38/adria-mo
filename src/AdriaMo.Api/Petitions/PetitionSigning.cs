@@ -232,40 +232,42 @@ internal sealed partial class PetitionSigning(
     /// <summary>Makes a link to withdraw and sends the receipt that carries it; only the fingerprint of the link is kept.</summary>
     private async Task<bool> TrySendReceiptAsync(Petition petition, PetitionSignature signature, CancellationToken cancellationToken)
     {
-        if (!mailer.TryReserve())
-        {
-            return false;
-        }
-
         var withdrawToken = PetitionToken.Create();
         var hash = PetitionToken.Hash(withdrawToken);
-        var before = signature.WithdrawTokenHash;
-        // Two requests can arrive together (a mail's link scanner opens the link as the person does): only the one that changes the
-        // link sends the receipt, so that the receipt which arrives carries the link that works.
+        // Two requests can arrive together (a mail's link scanner opens the link as the person does): the one that marks the receipt
+        // as sent sends it, so the receipt in the inbox carries the link that works. The mark is taken before the mail leaves, and
+        // given back if it does not.
+        var now = time.GetUtcNow();
         var claimed = await db.PetitionSignatures
-            .Where(s => s.Id == signature.Id && s.ReceiptSentAt == null && s.WithdrawTokenHash == before)
-            .ExecuteUpdateAsync(set => set.SetProperty(s => s.WithdrawTokenHash, hash), cancellationToken);
+            .Where(s => s.Id == signature.Id && s.ReceiptSentAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.WithdrawTokenHash, hash).SetProperty(s => s.ReceiptSentAt, now), cancellationToken);
         if (claimed == 0)
         {
             return true;
         }
 
-        await db.Entry(signature).ReloadAsync(cancellationToken);
+        if (!mailer.TryReserve())
+        {
+            await GiveBackAsync(signature.Id, cancellationToken);
+            return false;
+        }
+
         try
         {
             await mailer.SendReceiptAsync(petition, signature, withdrawToken, cancellationToken);
+            return true;
         }
         catch (Exception exception) when (IsMailFailure(exception, cancellationToken))
         {
             // The signature counts; the receipt did not leave. The page says so, and the link, used again, tries again.
             LogMailFailed(logger, exception.GetType().Name);
+            await GiveBackAsync(signature.Id, cancellationToken);
             return false;
         }
-
-        signature.ReceiptSentAt = time.GetUtcNow();
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
     }
+
+    private Task GiveBackAsync(int signatureId, CancellationToken cancellationToken) =>
+        db.PetitionSignatures.Where(s => s.Id == signatureId).ExecuteUpdateAsync(set => set.SetProperty(s => s.ReceiptSentAt, (DateTimeOffset?)null), cancellationToken);
 
     private async Task<bool> AlreadyThereAsync(int petitionId, string? email, CancellationToken cancellationToken)
     {

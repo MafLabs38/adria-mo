@@ -126,6 +126,8 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // The puzzle is asked for when the person starts on the form, not when the page opens: a visitor who only reads costs the back end nothing.
+  const [started, setStarted] = useState(false);
   // The puzzle's ticket, and a counter that asks for a new puzzle once a ticket is spent.
   const [ticket, setTicket] = useState<string | null>(null);
   const [puzzles, setPuzzles] = useState(0);
@@ -188,7 +190,13 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5" aria-label="Signer la pétition">
+    <form
+      onSubmit={(event) => void submit(event)}
+      onFocus={() => setStarted(true)}
+      noValidate
+      className="space-y-5"
+      aria-label="Signer la pétition"
+    >
       <h2 className="font-display text-2xl font-extrabold text-brand-900">Je signe</h2>
       <TextField
         label="Votre prénom"
@@ -238,7 +246,7 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
           />
         </label>
       </div>
-      <PuzzleCaptcha key={puzzles} api={api} onTicket={onTicket} />
+      <PuzzleCaptcha key={puzzles} api={api} onTicket={onTicket} active={started} />
       {problem ? <Notice tone="bad">{problem}</Notice> : null}
       <button type="submit" disabled={busy} className={BIG_BUTTON}>
         {busy ? 'Un instant…' : 'Je signe'}

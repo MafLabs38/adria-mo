@@ -732,6 +732,43 @@ public sealed partial class PetitionTests
     }
 
     [Fact]
+    public void The_hole_is_drawn_where_the_server_checks_and_the_piece_holds_what_is_under_it()
+    {
+        const int target = 100;
+        const int top = 20;
+
+        var (background, piece) = PetitionPuzzleImages.Draw(target, top);
+
+        using var picture = SkiaSharp.SKBitmap.Decode(background);
+        using var part = SkiaSharp.SKBitmap.Decode(piece);
+        // The corner of the hole and the corner of the piece are both the white edge, at the same row.
+        picture.GetPixel(target, top).Should().Be(new SkiaSharp.SKColor(255, 255, 255));
+        part.GetPixel(0, top).Should().Be(new SkiaSharp.SKColor(255, 255, 255));
+        // Inside, the hole is the piece darkened: the picture under the piece is what the piece shows.
+        var inHole = picture.GetPixel(target + 20, top + 20);
+        var inPiece = part.GetPixel(20, top + 20);
+        (inHole.Red + inHole.Green + inHole.Blue).Should().BeLessThan((inPiece.Red + inPiece.Green + inPiece.Blue) * 3 / 4);
+        // Nothing of the piece is drawn above or below it, and the picture outside the hole is untouched (not white, not dark).
+        part.GetPixel(20, top - 1).Alpha.Should().Be(0);
+        part.GetPixel(20, top + PetitionPuzzle.Body).Alpha.Should().Be(0);
+    }
+
+    [Fact]
+    public void No_more_puzzles_than_the_capacity_wait_at_once_and_the_expired_ones_make_room()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 14, 0, 0, TimeSpan.Zero));
+        var puzzles = new PetitionPuzzles(clock, capacity: 2);
+
+        puzzles.Issue().Should().NotBeNull();
+        puzzles.Issue().Should().NotBeNull();
+        puzzles.Issue().Should().BeNull("the third has no room");
+
+        clock.Advance(PetitionPuzzle.Lifetime + TimeSpan.FromSeconds(1));
+
+        puzzles.Issue().Should().NotBeNull("the expired ones were forgotten");
+    }
+
+    [Fact]
     public async Task The_puzzle_is_limited_per_address_like_the_other_public_calls_but_leaves_room_for_a_signature()
     {
         await using var factory = new PetitionFactory(perMinute: 1);

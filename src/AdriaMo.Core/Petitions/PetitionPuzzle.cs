@@ -24,9 +24,6 @@ public static class PetitionPuzzle
     /// <summary>The quickest a hand slides the piece, in milliseconds; a script is faster.</summary>
     public const int MinDurationMs = 350;
 
-    /// <summary>The longest between the first touch and the release, in milliseconds.</summary>
-    public const int MaxDurationMs = 120_000;
-
     /// <summary>The fewest positions a hand goes through on the way: a script jumps.</summary>
     public const int MinMoves = 3;
 
@@ -45,10 +42,10 @@ public static class PetitionPuzzle
     /// <returns>Whether it fits.</returns>
     public static bool Fits(int target, int position) => Math.Abs(target - position) <= Tolerance;
 
-    /// <summary>Whether the way the piece was moved looks like a hand: neither instant nor a jump.</summary>
+    /// <summary>Whether the way the piece was moved looks like a hand: not instant, and not a jump.</summary>
     /// <param name="durationMs">From the first touch to the release.</param>
     /// <param name="moves">How many positions the piece went through.</param>
     /// <returns>Whether it does.</returns>
     public static bool LooksHuman(int durationMs, int moves) =>
-        durationMs is >= MinDurationMs and <= MaxDurationMs && moves >= MinMoves;
+        durationMs >= MinDurationMs && moves >= MinMoves;
 }

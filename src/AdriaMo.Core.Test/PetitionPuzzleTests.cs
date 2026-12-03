@@ -20,8 +20,7 @@ public sealed class PetitionPuzzleTests
     [InlineData(350, 3, true)]
     [InlineData(349, 12, false)]
     [InlineData(1500, 2, false)]
-    [InlineData(120_000, 40, true)]
-    [InlineData(120_001, 40, false)]
+    [InlineData(600_000, 40, true)]
     public void A_hand_takes_a_moment_and_goes_through_positions(int durationMs, int moves, bool expected) =>
         PetitionPuzzle.LooksHuman(durationMs, moves).Should().Be(expected);
 

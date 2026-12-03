@@ -148,6 +148,44 @@ test('@smoke an open petition is announced on the home page and signed in three 
   expect(errors).toEqual([]);
 });
 
+test('@smoke the puzzle is asked for when the signer starts on the form, and works with the keyboard alone', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await page.route('**/data/constats.json', (route) => route.fulfill({ json: snapshot([petition]) }));
+  await mockPuzzle(page);
+  page.on('request', (request) => {
+    if (request.url().endsWith('/public/petitions/puzzle')) {
+      asked.push(request.url());
+    }
+  });
+  await page.route('**/api/v1/public/petitions/4/sign', (route) => route.fulfill({ status: 202 }));
+
+  // Reading costs the back end nothing.
+  await page.goto('./petition/?n=4');
+  await expect(page.getByRole('heading', { name: 'Je signe' })).toBeVisible();
+  const handle = page.getByRole('slider', { name: 'Morceau du puzzle' });
+  await expect(handle).toHaveAttribute('aria-disabled', 'true');
+  expect(asked).toHaveLength(0);
+
+  await page.getByLabel('Votre prénom').fill('Marie');
+  await page.getByLabel('Votre nom').fill('Dupont');
+  await page.getByLabel('Votre adresse mail').fill('marie.dupont@exemple.test');
+  await expect(handle).toHaveAttribute('aria-disabled', 'false');
+  expect(asked).toHaveLength(1);
+
+  // Arrow keys move the piece 6 pixels at a time; Enter lets it go. 120 pixels from the start is 20 presses.
+  await handle.focus();
+  for (let press = 0; press < 20; press++) {
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(handle).toHaveAttribute('aria-valuenow', '120');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('✔ Bravo, c’est bien placé.')).toBeVisible();
+  await page.getByRole('button', { name: 'Je signe' }).click();
+  await expect(page.getByText('Merci. Regardez vos mails.')).toBeVisible();
+});
+
 test('@smoke the link of the mail asks for one press on a button and then says the signature is recorded', async ({
   page,
 }) => {

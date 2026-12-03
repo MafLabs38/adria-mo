@@ -27,10 +27,11 @@ internal sealed record PuzzleTicketDto(string Ticket);
 /// a solved one pays for one signature. A restart forgets them; the page then asks for a new one.
 /// </summary>
 /// <param name="time">The clock.</param>
-internal sealed class PetitionPuzzles(TimeProvider time)
+/// <param name="capacity">The most puzzles and tickets kept at once: past it, nobody gets a new one until some expire.</param>
+internal sealed class PetitionPuzzles(TimeProvider time, int capacity = PetitionPuzzles.DefaultCapacity)
 {
-    /// <summary>The most puzzles and tickets kept at once: past it, nobody gets a new one until some expire.</summary>
-    internal const int Capacity = 4000;
+    /// <summary>The usual capacity (spec §14.5).</summary>
+    internal const int DefaultCapacity = 4000;
 
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly object _gate = new();
@@ -46,7 +47,7 @@ internal sealed class PetitionPuzzles(TimeProvider time)
         lock (_gate)
         {
             Purge(now);
-            if (_entries.Count >= Capacity)
+            if (_entries.Count >= capacity)
             {
                 return null;
             }
