@@ -264,7 +264,8 @@ Règles :
   (`StartTls` par défaut ; `None` réservé à l'attrape-mails du bac à sable, refusé avec un identifiant),
   `USERNAME` et `PASSWORDFILE` (ensemble : le mot de passe est lu dans un **fichier monté**, comme Mailarr),
   `FROMNAME`, `PUBLICURL` (l'adresse de la page publique, sans `/` final, en http ou https : sans elle, aucun
-  lien dans les mails ; une valeur invalide empêche le démarrage), `MAXPHOTOS` (10 par défaut) et
+  lien dans les mails ; une valeur invalide empêche le démarrage), `ADMINURL` (l'adresse de l'administration,
+  même forme, chemin de l'administration compris : le lien du mail de rappel de la messagerie, § 15), `MAXPHOTOS` (10 par défaut) et
   `MAXPHOTOMEGABYTES` (15 par défaut, de 1 à 25). Sans SMTP réglé, l'administration le dit et rien ne part.
 - **Historique** : chaque envoi (planifié ou immédiat), réussi ou non, est journalisé avec la date, l'objet,
   le nombre de destinataires et de photos et les constats cités. L'inscription dans l'historique de chaque
@@ -466,6 +467,10 @@ existante ; les mails passent **avant le suivi et le chiffrage** (verticales 2 e
 (nouveaux constats, constats ouverts, photos) n'a besoin que de ce qui existe ; les interventions et les
 coûts s'y brancheront ensuite. Les destinataires chez le bailleur se saisissent dans l'administration.
 
+Décidé le 2026-12-03 (messagerie, § 15) : une **messagerie réservée aux administrateurs**, d'abord un fil
+commun très simple, avec un rappel par mail facultatif quand des messages restent sans lecture ; pas de message
+venu des voisins, pas de Jitsi ; la visio avec partage d'écran sera intégrée plus tard, dans le navigateur.
+
 Encore ouvert :
 
 1. La structure de l'immeuble (bâtiments, cages, étages, équipements) : à saisir dans le bac à sable,
@@ -504,6 +509,8 @@ ni de signature dessinée, jugés trop compliqués. Réalisée avant les vertica
    `/constats`, composant « Derniers constats » sur l'accueil d'Adria.
 8. **Pétitions** (réalisée avant les verticales 2 et 3, voir § 12) : signature sur la page publique
    confirmée par mail, reçu avec code de contrôle, retrait, signatures papier, liste à remettre.
+9. **Messagerie entre administrateurs** (prototype, § 15) : un fil commun, les messages non lus, un rappel par
+   mail. La visio avec partage d'écran viendra dans une PR à part.
 
 ---
 
@@ -619,3 +626,33 @@ L'envoi des mails demande `ADRIAMO__MAIL__HOST`, `FROM` et **`PUBLICURL`** (les 
 chemin, par exemple `https://residents.example.org`), `SIGNATURESPERMINUTE` (1 à 1 000, 10 par défaut),
 `MAILSPERHOUR` (1 à 10 000, 200 par défaut), `PENDINGDAYS` (1 à 60, 7 par défaut). Côté front,
 `PUBLIC_ADRIAMO_API_URL` désigne l'API que la page de signature appelle quand elle est servie ailleurs.
+
+---
+
+## 15. Messagerie entre administrateurs
+
+Un **prototype très simple** : un fil de discussion **commun à tous les administrateurs**, pour se parler
+sans sortir d'Adria MO. **Réservé aux administrateurs** : aucun message ne vient d'un voisin, rien n'est
+publié, et la page publique n'en sait rien (§ 10.2).
+
+- **Écrire et lire** : un message est un texte de 1 à 2 000 caractères, daté, avec le nom de son auteur. La
+  page « Messagerie » montre le fil (les 200 derniers messages) ; les messages des autres arrivent seuls,
+  par une relecture toutes les cinq secondes (pas de connexion permanente dans ce prototype). Pas de
+  modification ni de suppression, pas de pièce jointe.
+- **Non lu** : chaque administrateur a son propre repère de lecture. Un message écrit par soi n'est jamais
+  « non lu », et écrire vaut lire ce qui précède. La page note tout comme lu quand elle est ouverte et
+  visible ; le menu affiche le nombre de messages non lus (relu toutes les 30 secondes) et le fil montre où
+  commencent les nouveaux.
+- **Rappel par mail** (réglage personnel, **désactivé par défaut**) : l'administrateur choisit un délai
+  (**15 minutes, 1 heure ou 4 heures**) et l'adresse où écrire (les comptes n'en ont pas : elle se saisit
+  ici). Si le plus ancien message non lu attend depuis ce délai, **un mail** lui dit combien de messages
+  l'attendent et de la part de qui, **jamais ce qu'ils disent**, avec le lien de la page quand `ADMINURL`
+  est réglé. **Un seul mail par série de messages non lus** : il n'en repart un autre qu'après lecture,
+  puis de nouveaux messages. Il part par le même serveur SMTP que les autres mails (§ 9) ; sans SMTP réglé,
+  la page le dit et rien ne part. Le contrôle se fait chaque minute. **Un mail qui n'a pas pu partir n'est pas
+  renvoyé** pour la même série de messages (une adresse refusée ne doit pas devenir mille quatre cents essais
+  par jour) : la page « Messagerie » dit que le dernier rappel n'est pas parti, et un échec n'arrête pas les
+  rappels des autres. Enregistrer **une autre adresse** efface l'échec affiché et donne aux messages en
+  attente un nouvel essai ; enregistrer les mêmes réglages ne change rien.
+- **Plus tard**, en PRs séparées : un espace de visio avec partage d'écran dans le navigateur (WebRTC, le
+  serveur ne portant que la signalisation), puis, si besoin, un fil par sujet ou par constat.

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Api, type ApiError } from '../../lib/api';
 import { forgetBeforeLogout, type OutboxStore } from '../../lib/outbox';
 import { openOutbox } from '../../lib/outboxStore';
+import { unreadBadge, unreadSpeech } from '../../lib/chat';
 import { adminScope, registerServiceWorker } from '../../lib/serviceWorkerClient';
 import { isStaleCode, openSession, type Session as AdminSession } from '../../lib/session';
+import ChatPage from './ChatPage';
 import ConstatEditor from './ConstatEditor';
 import ConstatList from './ConstatList';
 import DevicesPanel from './DevicesPanel';
@@ -16,6 +18,7 @@ import OfflinePage from './OfflinePage';
 import PasswordForm from './PasswordForm';
 import { SUPER_ADMIN, type Me } from './types';
 import UsersPanel from './UsersPanel';
+import { useUnread } from './useUnread';
 import { ErrorMessage, errorText, secondaryButton } from './ui';
 
 type Session = AdminSession<Me>;
@@ -53,7 +56,8 @@ function useHash(): string {
   return hash;
 }
 
-function Nav({ me, onLogout }: Readonly<{ me: Me; onLogout: () => void }>) {
+function Nav({ me, unread, onLogout }: Readonly<{ me: Me; unread: number; onLogout: () => void }>) {
+  const badge = unreadBadge(unread);
   const link = 'rounded-lg px-3 py-2 font-semibold text-brand-800 hover:bg-brand-100';
   return (
     <nav aria-label="Administration" className="mb-4 flex flex-wrap items-center gap-1 print:hidden">
@@ -62,6 +66,14 @@ function Nav({ me, onLogout }: Readonly<{ me: Me; onLogout: () => void }>) {
       </a>
       <a className={link} href="#/a-classer">
         À classer
+      </a>
+      <a className={link} href="#/messagerie" aria-label={unreadSpeech(unread)}>
+        Messagerie
+        {badge === null ? null : (
+          <span aria-hidden="true" className="ml-1 rounded-full bg-accent-400 px-2 py-0.5 text-xs text-slate-900">
+            {badge}
+          </span>
+        )}
       </a>
       <a className={link} href="#/mails">
         Mails
@@ -95,9 +107,11 @@ interface PageProps {
   /** The photos refused when a constat was created, shown on the page of that constat only. */
   failures: { number: number; files: string[] } | null;
   onCreated: (number: number, failures: string[]) => void;
+  /** Called when the messaging has marked messages read, so the badge of the menu is looked at again. */
+  onChatRead: () => void;
 }
 
-function Page({ api, me, hash, onMe, failures, onCreated }: Readonly<PageProps>) {
+function Page({ api, me, hash, onMe, failures, onCreated, onChatRead }: Readonly<PageProps>) {
   if (hash === '#/compte') {
     return (
       <div className="space-y-4">
@@ -108,6 +122,9 @@ function Page({ api, me, hash, onMe, failures, onCreated }: Readonly<PageProps>)
   }
   if (hash === '#/a-classer') {
     return <InboxPage api={api} timeZone={me.timeZone} />;
+  }
+  if (hash === '#/messagerie') {
+    return <ChatPage api={api} timeZone={me.timeZone} onRead={onChatRead} />;
   }
   if (hash === '#/mails') {
     return <MailPage api={api} timeZone={me.timeZone} />;
@@ -135,6 +152,7 @@ export default function AdminApp({ apiBase }: Readonly<{ apiBase: string }>) {
   const [session, setSession] = useState<Session>({ kind: 'loading' });
   const [failures, setFailures] = useState<{ number: number; files: string[] } | null>(null);
   const hash = useHash();
+  const [unread, refreshUnread] = useUnread(api, session.kind === 'in' && !session.me.mustChangePassword);
   const created = (number: number, refused: string[]) => {
     setFailures({ number, files: refused });
     globalThis.location.hash = `#/constats/${number}`;
@@ -192,7 +210,7 @@ export default function AdminApp({ apiBase }: Readonly<{ apiBase: string }>) {
       }
       return (
         <div>
-          <Nav me={me} onLogout={() => void logout()} />
+          <Nav me={me} unread={unread} onLogout={() => void logout()} />
           <Page
             api={api}
             me={me}
@@ -200,6 +218,7 @@ export default function AdminApp({ apiBase }: Readonly<{ apiBase: string }>) {
             onMe={(next) => setSession({ kind: 'in', me: next })}
             failures={failures}
             onCreated={created}
+            onChatRead={refreshUnread}
           />
         </div>
       );

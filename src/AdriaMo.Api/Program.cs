@@ -1,5 +1,6 @@
 using AdriaMo.Api;
 using AdriaMo.Api.Accounts;
+using AdriaMo.Api.Chat;
 using AdriaMo.Api.Constats;
 using AdriaMo.Api.Data;
 using AdriaMo.Api.Inbox;
@@ -49,6 +50,8 @@ builder.Services.AddSingleton<MailComposer>();
 builder.Services.AddSingleton<MailDispatcher>();
 builder.Services.AddSingleton<MailScheduler>();
 builder.Services.AddHostedService(services => services.GetRequiredService<MailScheduler>());
+builder.Services.AddSingleton<ChatNotifier>();
+builder.Services.AddHostedService(services => services.GetRequiredService<ChatNotifier>());
 builder.Services.AddSingleton<PetitionMailer>();
 builder.Services.AddSingleton<PetitionPuzzles>();
 builder.Services.AddScoped<PetitionSigning>();
@@ -89,7 +92,8 @@ app.MapGroup("/api/v1")
     .MapConstats()
     .MapInbox()
     .MapMail()
-    .MapPetitions();
+    .MapPetitions()
+    .MapChat();
 
 await app.RunAsync();
 

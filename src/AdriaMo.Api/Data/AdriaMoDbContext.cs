@@ -1,3 +1,4 @@
+using AdriaMo.Core.Chat;
 using AdriaMo.Core.Constats;
 using AdriaMo.Core.Mails;
 using AdriaMo.Core.Petitions;
@@ -36,6 +37,12 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
 
     /// <summary>The signatures of the petitions.</summary>
     public DbSet<PetitionSignature> PetitionSignatures => Set<PetitionSignature>();
+
+    /// <summary>The messages of the administrators' thread.</summary>
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
+    /// <summary>What the thread knows about each administrator.</summary>
+    public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
 
     /// <summary>The longest list of addresses stored: twenty addresses of up to 254 characters and their separators.</summary>
     private const int AddressesMaxLength = 5200;
@@ -132,6 +139,22 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
             signature.HasIndex(s => new { s.PetitionId, s.Email }).IsUnique().HasFilter("\"Email\" IS NOT NULL");
             signature.HasIndex(s => s.ConfirmTokenHash);
             signature.HasIndex(s => s.WithdrawTokenHash);
+        });
+
+        builder.Entity<ChatMessage>(message =>
+        {
+            message.Property(m => m.AuthorId).HasMaxLength(450);
+            message.Property(m => m.Text).HasMaxLength(ChatRules.MessageMaxLength);
+            message.HasOne<AdriaMoUser>().WithMany().HasForeignKey(m => m.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ChatMember>(member =>
+        {
+            member.HasKey(m => m.UserId);
+            member.Property(m => m.UserId).HasMaxLength(450);
+            member.Property(m => m.ReminderEmail).HasMaxLength(ChatRules.EmailMaxLength);
+            member.Property(m => m.ReminderError).HasMaxLength(MailErrorMaxLength);
+            member.HasOne<AdriaMoUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<PairedDevice>(device =>

@@ -116,6 +116,12 @@ internal sealed class MailOptions
     /// <summary><see cref="PublicUrl"/>, or <c>null</c> when it is blank (an unset variable of a compose file gives an empty text).</summary>
     public string? PublicBaseUrl => string.IsNullOrWhiteSpace(PublicUrl) ? null : PublicUrl.Trim();
 
+    /// <summary>The address of the administration (no trailing slash): the link of the reminder mails of the messaging. Blank for no link.</summary>
+    public string? AdminUrl { get; set; }
+
+    /// <summary><see cref="AdminUrl"/>, or <c>null</c> when it is blank.</summary>
+    public string? AdminBaseUrl => string.IsNullOrWhiteSpace(AdminUrl) ? null : AdminUrl.Trim();
+
     /// <summary>The most photos one mail carries.</summary>
     [Range(0, 50)]
     public int MaxPhotos { get; set; } = 10;
