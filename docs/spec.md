@@ -1,4 +1,4 @@
-# Adria MO : spécification (v0.7, 2026-11-27)
+# Adria MO : spécification (v0.8, 2026-11-27)
 
 > Outil de **maîtrise d'ouvrage citoyenne** pour l'immeuble Adria : constater, dater et suivre les
 > défauts des parties communes (malfaçons, dégradations, insalubrité, pannes à répétition), suivre
@@ -160,10 +160,15 @@ hors ligne, et retrouve sa wifi chez lui. Le but : qu'il n'ait ni mot de passe �
 
 ## 5. La page publique
 
-- **Liste des constats** (cartes avec vignette, statut en couleur, « ouvert depuis 94 jours »),
-  filtres par catégorie, emplacement, statut. Mobile d'abord.
-- **Fiche d'un constat** : frise chronologique des pièces, interventions et signalements ; galerie de
-  photos ; coût estimé cumulé.
+- **Liste des constats** : en tête, les chiffres de l'immeuble (défauts ouverts, le plus ancien,
+  ceux qui reviennent) qui mènent au tableau de bord ; des filtres en pastilles par catégorie ; un tri
+  (les plus anciens, ceux qui reviennent, les plus récents) ; des cartes avec une grande photo, le
+  statut, l'ancienneté dont la couleur fonce avec le temps et la récidive (« constaté 4 fois en
+  110 jours »). Mobile d'abord.
+- **Fiche d'un constat** : trois chiffres (ouvert depuis, fois constaté, jours entre deux fois) et
+  l'historique en frise : chaque jour où le défaut a été constaté, ses photos et l'écart avec le
+  précédent (« constaté de nouveau, 33 jours plus tard ») ; plus tard, les interventions, les
+  signalements et le coût cumulé.
 - **Tableau de bord** (§ 8).
 - Français d'abord ; la traduction à la lecture du forum d'Adria pourra être reprise plus tard.
 
@@ -201,6 +206,18 @@ d'Adria qui les a déjà éprouvés :
   pannes ; comparaison avec une solution durable saisie par l'admin.
 
 ## 8. Tableaux de bord (KPI)
+
+Un **tableau de bord public**, calculé dans le navigateur à partir de la photographie publiée (il
+reste en ligne back-end arrêté). Une « fois » est un jour où un défaut a été constaté : plusieurs
+photos du même jour comptent une fois ; un défaut constaté 2 fois ou plus « revient ». Déjà là
+(sur les données de la verticale 1) : les défauts ouverts, le plus ancien, l'ancienneté médiane, ceux
+qui reviennent et les constats des 30 derniers jours ; « Ce qui revient » (les trois défauts ouverts qui
+reviennent le plus, avec leurs jours de constat sur une frise des six derniers mois et l'intervalle moyen) ; les constats
+mois par mois (nouveaux et revenus) ; un anneau par grande famille (sécurité et accès, équipements,
+propreté et hygiène, bâti et entretien) ; le poids de chaque catégorie et de chaque lieu, rechutes
+comprises ; l'ancienneté par tranche. Chaque graphique donne ses chiffres en tableau.
+
+À venir avec le suivi et le chiffrage :
 
 - Constats ouverts, et **depuis combien de temps** (médiane, le plus ancien, répartition par âge).
 - Par catégorie, emplacement, équipement : où ça casse le plus.
@@ -249,8 +266,7 @@ back-end tombe, une partie du site tombe avec lui, au hasard.
 On fait donc l'inverse : **le back-end publie**. À chaque changement d'un constat publié, il écrit
 une **photographie des données publiques** chez Cloudflare :
 
-- `constats.json` : les constats publiés, leur frise, leur statut, les indicateurs du tableau de
-  bord, et la date de publication (« à jour au 27/11 à 14:05 ») ;
+- `constats.json` : les constats publiés, leur frise, leur statut, et la date de publication (« à jour au 27/11 à 14:05 ») ; les indicateurs du tableau de bord en sont calculés dans le navigateur (§ 8) ;
 - les photos publiées (réduites, sans GPS) et leurs vignettes, nommées par leur empreinte : elles ne
   changent jamais ; elles restent pourtant une journée au plus dans les caches, pour qu'une photo
   retirée de la page publique (un visage, un nom) ne reste pas visible longtemps.

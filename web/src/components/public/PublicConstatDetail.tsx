@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { historyOf, jours, recurrenceOf } from '../../lib/indicators';
 import { formatDate, formatDateTime } from '../../lib/labels';
-import { daysOpen, openSinceLabel } from '../../lib/openSince';
-import { fileUrl } from '../../lib/snapshot';
+import { daysOpen } from '../../lib/openSince';
+import { fileUrl, type PublicConstat } from '../../lib/snapshot';
 import StatusBadge from './StatusBadge';
 import { useSnapshot } from './useSnapshot';
 
@@ -54,6 +55,8 @@ export default function PublicConstatDetail({ data, list }: Readonly<Props>) {
   }
 
   const timeZone = state.snapshot.timeZone;
+  const recurrence = recurrenceOf(constat, timeZone);
+  const age = daysOpen(new Date(constat.firstObservedAt), new Date(), timeZone);
   return (
     <article className="space-y-4">
       {back}
@@ -63,36 +66,77 @@ export default function PublicConstatDetail({ data, list }: Readonly<Props>) {
         <p className="text-slate-700">{[constat.category, constat.location].filter(Boolean).join(' · ')}</p>
         <p className="mt-2 flex flex-wrap items-center gap-2">
           <StatusBadge status={constat.status} />
-          <span>{openSinceLabel(daysOpen(new Date(constat.firstObservedAt), new Date(), timeZone))}</span>
-          <span className="text-sm text-slate-600">(constaté le {formatDate(constat.firstObservedAt, timeZone)})</span>
+          <span className="text-sm text-slate-600">
+            constaté pour la première fois le {formatDate(constat.firstObservedAt, timeZone)}
+          </span>
         </p>
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Figure label="ouvert depuis" value={age === 0 ? "aujourd'hui" : `${age} j`} />
+          <Figure label="fois constaté" value={String(recurrence.times)} />
+          <Figure label="entre deux fois" value={recurrence.everyDays === null ? '—' : `${recurrence.everyDays} j`} />
+        </dl>
       </header>
-      <section aria-labelledby="pieces-title">
-        <h2 id="pieces-title" className="font-display text-xl font-bold text-brand-800">
-          Pièces du dossier
-        </h2>
-        <ol className="mt-3 space-y-4 border-l-2 border-brand-200 pl-4">
-          {constat.pieces.map((piece, index) => (
-            <li key={`${piece.observedAt}-${index}`} className="rounded-2xl bg-white p-3 shadow-sm">
-              <p className="text-sm font-semibold text-brand-800">{formatDateTime(piece.observedAt, timeZone)}</p>
-              {piece.text ? <p className="mt-1 whitespace-pre-line">{piece.text}</p> : null}
-              {piece.photo ? (
-                <a href={fileUrl(data, piece.photo.src)} className="mt-2 block">
-                  <img
-                    src={fileUrl(data, piece.photo.src)}
-                    width={piece.photo.width}
-                    height={piece.photo.height}
-                    alt={`Constat n° ${constat.number}, ${formatDate(piece.observedAt, timeZone)}`}
-                    loading="lazy"
-                    className="h-auto w-full rounded-xl"
-                  />
-                </a>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Timeline constat={constat} data={data} timeZone={timeZone} />
       <p className="text-xs text-slate-500">À jour au {formatDateTime(state.snapshot.publishedAt, timeZone)}</p>
     </article>
+  );
+}
+
+function Figure({ label, value }: Readonly<{ label: string; value: string }>) {
+  return (
+    <div className="rounded-xl bg-white p-2 shadow-sm ring-1 ring-brand-100">
+      <dd className="text-2xl font-semibold text-slate-900">{value}</dd>
+      <dt className="text-xs text-slate-600">{label}</dt>
+    </div>
+  );
+}
+
+/** The pieces grouped by the day they show, with the time elapsed between two days: the history of the defect. */
+function Timeline({ constat, data, timeZone }: Readonly<{ constat: PublicConstat; data: string; timeZone: string }>) {
+  const entries = historyOf(constat, timeZone);
+  return (
+    <section aria-labelledby="pieces-title">
+      <h2 id="pieces-title" className="font-display text-xl font-bold text-brand-800">
+        Historique
+      </h2>
+      <ol className="mt-3">
+        {entries.map(({ day, pieces, gapDays }, index) => {
+          return (
+            <li key={day} className="relative border-l-2 border-brand-200 pb-5 pl-5 last:border-transparent">
+              <span
+                aria-hidden="true"
+                className="absolute top-1 -left-[7px] h-3 w-3 rounded-full bg-[var(--color-series-2)] ring-2 ring-brand-50"
+              />
+              <p className="text-sm font-semibold text-brand-900">
+                {index === 0 ? 'Premier constat' : `Constaté de nouveau, ${jours(gapDays ?? 0)} plus tard`}
+                <span className="font-normal text-slate-600">
+                  {' '}
+                  · {formatDate(pieces[0]?.observedAt ?? day, timeZone)}
+                </span>
+              </p>
+              <ul className="mt-2 space-y-2">
+                {pieces.map((piece, i) => (
+                  <li key={`${piece.observedAt}-${i}`} className="overflow-hidden rounded-2xl bg-white shadow-sm">
+                    {piece.photo ? (
+                      <a href={fileUrl(data, piece.photo.src)} className="block">
+                        <img
+                          src={fileUrl(data, piece.photo.src)}
+                          width={piece.photo.width}
+                          height={piece.photo.height}
+                          alt={`Constat n° ${constat.number}, ${formatDate(piece.observedAt, timeZone)}`}
+                          loading="lazy"
+                          className="h-auto w-full"
+                        />
+                      </a>
+                    ) : null}
+                    {piece.text ? <p className="p-3 whitespace-pre-line">{piece.text}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

@@ -64,6 +64,9 @@ function Nav({ me, onLogout }: Readonly<{ me: Me; onLogout: () => void }>) {
       <a className={link} href="#/compte">
         Mon compte
       </a>
+      <a className={link} href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/tableau-de-bord/`}>
+        Tableau de bord
+      </a>
       {me.roles.includes(SUPER_ADMIN) ? (
         <a className={link} href="#/comptes">
           Comptes

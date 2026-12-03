@@ -67,13 +67,18 @@ test('@smoke the public page lists the constats of the building on a phone', asy
   await expect(page.getByText(/^À jour au /)).toBeVisible();
   await expectImagesLoaded(page, 'main li img');
 
-  await page.getByLabel('État').selectOption({ label: 'Résolu (vérifié)' });
+  // The figures of the building at the top, and the defect that came back.
+  await expect(page.getByRole('link', { name: /défauts ouverts/ })).toContainText('94 j');
+  await expect(cards.first()).toContainText('constaté 2 fois en 93 jours');
+
+  await page.getByLabel('Trier').selectOption({ label: 'Les plus récents' });
+  await expect(cards.first()).toContainText('Ampoule grillée au 3ᵉ');
+  await page.getByRole('button', { name: 'Portes et fermetures' }).click();
   await expect(cards).toHaveCount(1);
   await expect(page.getByText('1 constat', { exact: true })).toBeVisible();
-  await page.getByLabel('État').selectOption({ label: 'Tous' });
-  await page.getByLabel('Catégorie').selectOption({ label: 'Portes et fermetures' });
-  await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText('Porte du hall forcée');
+  await page.getByRole('button', { name: 'Toutes' }).click();
+  await expect(cards).toHaveCount(2);
 
   await expectNoHorizontalScroll(page);
   expect(errors).toEqual([]);
@@ -87,15 +92,43 @@ test('@smoke the page of a constat shows its pieces, oldest first', async ({ pag
   await expect(page).toHaveURL(/constat\/?\?n=12$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Porte du hall forcée' })).toBeVisible();
   await expect(page.getByText('Constat n° 12')).toBeVisible();
-  const pieces = page.getByRole('main').getByRole('listitem');
-  await expect(pieces).toHaveCount(2);
-  await expect(pieces.first()).toContainText('Gond arraché');
-  await expect(pieces.nth(1)).toContainText('Toujours cassée');
+  // The history: the first time, then the time it was seen again and how long after.
+  await expect(page.getByText('fois constaté')).toBeVisible();
+  const days = page.getByRole('main').getByRole('list').first().locator(':scope > li');
+  await expect(days).toHaveCount(2);
+  await expect(days.first()).toContainText('Premier constat');
+  await expect(days.first()).toContainText('Gond arraché');
+  await expect(days.nth(1)).toContainText('Constaté de nouveau, 93 jours plus tard');
+  await expect(days.nth(1)).toContainText('Toujours cassée');
   await expectImagesLoaded(page, 'article img');
   await expectNoHorizontalScroll(page);
 
   await page.getByRole('link', { name: '← Tous les constats' }).click();
   await expect(page.getByRole('heading', { level: 1, name: "Constats de l'immeuble" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('@smoke the dashboard gives the figures of the building, charts with their tables', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./');
+  await page.getByRole('link', { name: 'Tableau de bord' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible();
+  await expect(page.getByLabel("L'essentiel")).toContainText('1défauts ouverts');
+  await expect(page.getByText('Le plus ancien').locator('..')).toContainText('94 jours');
+  const recurring = page.getByRole('region', { name: 'Ce qui revient' });
+  await expect(recurring).toContainText('Porte du hall forcée');
+  await expect(recurring).toContainText('2 fois en 93 jours');
+  await expect(page.getByLabel('Répartition des défauts : 1 au total')).toBeVisible();
+  const families = page.getByRole('region', { name: "De quoi il s'agit" });
+  await expect(families.getByRole('listitem').filter({ hasText: 'Sécurité et accès' })).toContainText('1');
+  // Every chart gives its figures in a table: colors never carry a value alone.
+  const months = page.getByRole('region', { name: 'Mois par mois' });
+  await months.getByText('Voir les chiffres').click();
+  await expect(months.getByRole('table')).toBeVisible();
+  await expect(months.getByRole('row')).toHaveCount(7);
+
+  await expectNoHorizontalScroll(page);
   expect(errors).toEqual([]);
 });
 
