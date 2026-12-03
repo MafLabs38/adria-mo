@@ -61,18 +61,19 @@ export default function PetitionReport({
       <footer className="space-y-1 border-t-2 border-slate-400 pt-3 text-xs break-inside-avoid">
         <p>
           Liste établie le {formatDateTime(report.generatedAt, timeZone)}. Les signatures « mail confirmé » ont été
-          confirmées par un lien envoyé à l’adresse du signataire ; les signatures « papier » sont recopiées de feuilles
-          gardées par les administrateurs.
+          confirmées par la personne elle-même, par un lien envoyé à son adresse mail ; les signatures « papier » sont
+          recopiées de feuilles gardées par les administrateurs.
         </p>
         <p>
-          Empreinte du texte signé (SHA-256) : <span className="font-mono break-all">{petition.fingerprint}</span>
+          Code de contrôle du texte : <span className="font-mono break-all">{petition.fingerprint}</span>
+          <br />
+          Chaque signataire par mail l’a reçu dans son reçu. Si un seul mot du texte change, ce code change.
         </p>
         <p>
-          Empreinte de cette liste (SHA-256) : <span className="font-mono break-all">{report.listFingerprint}</span>
-        </p>
-        <p>
-          Chaque signataire par mail a reçu l’empreinte du texte dans son reçu. Elle change si un seul mot ou un seul
-          nom change.
+          Code de contrôle de cette liste : <span className="font-mono break-all">{report.listFingerprint}</span>
+          <br />
+          Si un nom est ajouté, retiré ou modifié, ce code change. Gardez-le : il permet de vérifier plus tard que la
+          liste remise n’a pas été modifiée.
         </p>
       </footer>
     </section>
