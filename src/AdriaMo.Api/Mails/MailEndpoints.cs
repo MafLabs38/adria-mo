@@ -99,6 +99,8 @@ internal static class MailEndpoints
         {
             // A new schedule, or a routine taken out of its pause, does not replay a slot that has already passed.
             routine.LastSlot = schedule.LatestSlot(localNow);
+            routine.FailedSlot = null;
+            routine.FailedAttempts = 0;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -185,8 +187,8 @@ internal static class MailEndpoints
         var frequencyKnown = MailFrequencyKey.TryParse(request.Frequency, out var frequency);
         var timeKnown = TimeOnly.TryParseExact(request.SendTime, TimeFormat, CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var sendTime);
         var weekday = (DayOfWeek)(request.Weekday ?? (int)DayOfWeek.Monday);
-        var schedule = new MailSchedule(frequency, weekday, request.DayOfMonth ?? 1, timeKnown ? sendTime : new TimeOnly(9, 0));
-        var check = MailRoutineRules.Check(request.Name, request.To, request.Cc, request.Bcc, request.Subject, request.Body, schedule);
+        var raw = new MailSchedule(frequency, weekday, request.DayOfMonth ?? 1, timeKnown ? sendTime : new TimeOnly(9, 0));
+        var check = MailRoutineRules.Check(request.Name, request.To, request.Cc, request.Bcc, request.Subject, request.Body, raw);
         var errors = new Dictionary<string, string[]>(check.Errors);
         if (!frequencyKnown)
         {
@@ -198,7 +200,18 @@ internal static class MailEndpoints
             errors["sendTime"] = ["Invalid"];
         }
 
-        return (schedule, check with { Errors = errors });
+        // A field the frequency uses must be given: a missing day is not Monday or the 1st.
+        if (frequencyKnown && frequency == MailFrequency.Weekly && request.Weekday is null)
+        {
+            errors["weekday"] = ["Required"];
+        }
+
+        if (frequencyKnown && frequency == MailFrequency.Monthly && request.DayOfMonth is null)
+        {
+            errors["dayOfMonth"] = ["Required"];
+        }
+
+        return (raw.Normalized(), check with { Errors = errors });
     }
 
     private static void Apply(MailRoutine routine, MailRoutineRequest request, MailSchedule schedule, RoutineCheck check)

@@ -26,7 +26,10 @@ internal static class SettingsSetup
         services.AddOptions<MailOptions>()
             .Bind(configuration.GetSection(MailOptions.Section))
             .ValidateDataAnnotations()
-            .Validate(o => string.IsNullOrWhiteSpace(o.Host) == string.IsNullOrWhiteSpace(o.From), "Mail:Host and Mail:From go together.")
+            .Validate(o => string.IsNullOrWhiteSpace(o.Host) || !string.IsNullOrWhiteSpace(o.From), "Mail:Host needs Mail:From.")
+            .Validate(
+                o => o.Security != MailOptions.NoSecurity || string.IsNullOrWhiteSpace(o.UserName),
+                "Mail:Security=None is for a mail catcher with no login: a password would travel unprotected.")
             .Validate(
                 o => string.IsNullOrWhiteSpace(o.UserName) == string.IsNullOrWhiteSpace(o.PasswordFile),
                 "Mail:UserName and Mail:PasswordFile go together.")

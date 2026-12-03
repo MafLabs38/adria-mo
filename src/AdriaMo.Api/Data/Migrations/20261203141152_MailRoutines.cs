@@ -53,6 +53,8 @@ namespace AdriaMo.Api.Data.Migrations
                     LastSlot = table.Column<DateOnly>(type: "TEXT", nullable: true),
                     LastSentAt = table.Column<long>(type: "INTEGER", nullable: true),
                     LastAttemptAt = table.Column<long>(type: "INTEGER", nullable: true),
+                    FailedSlot = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    FailedAttempts = table.Column<int>(type: "INTEGER", nullable: false),
                     LastError = table.Column<string>(type: "TEXT", maxLength: 80, nullable: true),
                     CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
                     UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false)

@@ -52,6 +52,17 @@ public sealed record MailSchedule(MailFrequency Frequency, DayOfWeek Weekday, in
         return errors;
     }
 
+    /// <summary>
+    /// The schedule without the fields its frequency does not use (Monday and the 1st): two schedules that send the same days are
+    /// then equal, and a change of a field that counts for nothing changes nothing.
+    /// </summary>
+    /// <returns>The schedule.</returns>
+    public MailSchedule Normalized() => this with
+    {
+        Weekday = Frequency == MailFrequency.Weekly ? Weekday : DayOfWeek.Monday,
+        DayOfMonth = Frequency == MailFrequency.Monthly ? DayOfMonth : 1,
+    };
+
     /// <summary>Whether the routine sends on a day.</summary>
     /// <param name="day">The local day.</param>
     /// <returns>Whether it does.</returns>

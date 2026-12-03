@@ -56,7 +56,7 @@ internal sealed class MailComposer(IOptions<MailOptions> mail, IOptions<Building
             MailText.SingleLine(MailText.Render(routine.Subject, digest.Values)),
             MailText.Render(routine.Body, digest.Values),
             attachments);
-        return new MailDraft(outgoing, digest.ConstatIds, int.Parse(digest.Values["photosRestees"], System.Globalization.CultureInfo.InvariantCulture));
+        return new MailDraft(outgoing, digest.ConstatIds, digest.PhotosLeftOut);
     }
 
     private static long? SizeOf(string? path) => path is not null && File.Exists(path) ? new FileInfo(path).Length : null;

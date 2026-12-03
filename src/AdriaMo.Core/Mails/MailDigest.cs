@@ -30,10 +30,12 @@ public sealed record DigestAttachment(PiecePhoto Photo, string FileName);
 /// <param name="Values">The value of each variable of <see cref="MailText.Placeholders"/>.</param>
 /// <param name="ConstatIds">The numbers of the constats the mail speaks of, in ascending order.</param>
 /// <param name="Attachments">The photos to attach, oldest first: the published copies, never the originals (they carry the position).</param>
+/// <param name="PhotosLeftOut">The new photos that did not fit under the limits.</param>
 public sealed record DigestContent(
     IReadOnlyDictionary<string, string> Values,
     IReadOnlyList<int> ConstatIds,
-    IReadOnlyList<DigestAttachment> Attachments);
+    IReadOnlyList<DigestAttachment> Attachments,
+    int PhotosLeftOut);
 
 /// <summary>Builds what a mail says from the constats (spec §9): what is new since the last send, what is still open, the photos to attach.</summary>
 public static class MailDigest
@@ -72,7 +74,7 @@ public static class MailDigest
             ["lienPublic"] = request.PublicUrl ?? "",
         };
         var ids = fresh.Concat(open).Select(c => c.Id).Concat(photoOwners).Distinct().Order().ToArray();
-        return new DigestContent(values, ids, attached);
+        return new DigestContent(values, ids, attached, left);
     }
 
     /// <summary>

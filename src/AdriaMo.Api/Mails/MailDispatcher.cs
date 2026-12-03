@@ -45,8 +45,14 @@ internal sealed partial class MailDispatcher(
     TimeProvider time,
     ILogger<MailDispatcher> logger) : IDisposable
 {
-    /// <summary>How long a scheduled send waits after a failure before trying again: a day is not lost for a network hiccup, and the server is not hammered.</summary>
-    public static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(10);
+    /// <summary>How many times a scheduled send is tried: a revoked password must not become hundreds of failed logins a day.</summary>
+    public const int MaxAttempts = 4;
+
+    /// <summary>The first wait after a failure: a day is not lost for a network hiccup. Each failure doubles it, up to <see cref="LongestRetryDelay"/>.</summary>
+    public static readonly TimeSpan FirstRetryDelay = TimeSpan.FromMinutes(10);
+
+    /// <summary>The longest wait between two tries of the same scheduled send.</summary>
+    public static readonly TimeSpan LongestRetryDelay = TimeSpan.FromHours(1);
 
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
@@ -101,7 +107,9 @@ internal sealed partial class MailDispatcher(
             }
 
             Record(db, routine, kind, now, localNow, draft, error);
-            await db.SaveChangesAsync(cancellationToken);
+            // Not with the token of the request: once the server has the mail, the history and the slot must be written even if the
+            // browser has gone, or the next scheduled send would leave the same photos again.
+            await db.SaveChangesAsync(CancellationToken.None);
             return error is null ? SendOutcome.Sent : SendOutcome.Failed;
         }
         finally
@@ -113,6 +121,12 @@ internal sealed partial class MailDispatcher(
     /// <inheritdoc />
     public void Dispose() => _oneAtATime.Dispose();
 
+    /// <summary>The wait before the try that follows <paramref name="failures"/> failures: 10, 20, 40 minutes, then an hour at most.</summary>
+    /// <param name="failures">How many times the send has failed.</param>
+    /// <returns>The wait.</returns>
+    public static TimeSpan RetryDelayAfter(int failures) =>
+        TimeSpan.FromTicks(Math.Min(FirstRetryDelay.Ticks << Math.Clamp(failures - 1, 0, 20), LongestRetryDelay.Ticks));
+
     private static bool IsDue(MailRoutine routine, DateTimeOffset now, DateTime localNow)
     {
         if (!routine.Enabled || !routine.Schedule.IsDue(localNow, routine.LastSlot))
@@ -120,20 +134,34 @@ internal sealed partial class MailDispatcher(
             return false;
         }
 
-        return routine.LastError is null || routine.LastAttemptAt is not { } attempt || now - attempt >= RetryDelay;
+        if (routine.FailedSlot != routine.Schedule.LatestSlot(localNow) || routine.FailedAttempts == 0)
+        {
+            return true;
+        }
+
+        return routine.FailedAttempts < MaxAttempts
+            && (routine.LastAttemptAt is not { } attempt || now - attempt >= RetryDelayAfter(routine.FailedAttempts));
     }
 
     private static void Record(AdriaMoDbContext db, MailRoutine routine, MailKind kind, DateTimeOffset now, DateTime localNow, MailDraft? draft, string? error)
     {
         routine.LastAttemptAt = now;
         routine.LastError = error;
+        var slot = routine.Schedule.LatestSlot(localNow);
         if (error is null)
         {
             routine.LastSentAt = now;
+            routine.FailedSlot = null;
+            routine.FailedAttempts = 0;
             if (kind == MailKind.Scheduled)
             {
-                routine.LastSlot = routine.Schedule.LatestSlot(localNow);
+                routine.LastSlot = slot;
             }
+        }
+        else if (kind == MailKind.Scheduled)
+        {
+            routine.FailedAttempts = routine.FailedSlot == slot ? routine.FailedAttempts + 1 : 1;
+            routine.FailedSlot = slot;
         }
 
         var sent = draft?.Mail;

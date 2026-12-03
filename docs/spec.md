@@ -37,7 +37,7 @@ L'application fait ce travail de maîtrise d'ouvrage à la place de celle qui ma
 |---|---|---|---|
 | **Visiteur** | n'importe quel habitant | aucune | Lire les constats publiés. Plus tard (§ 6) : proposer une photo ou un constat, soumis à une **modération stricte par l'IA** et à validation. |
 | **Administrateur** | un ou deux habitants impliqués dans la vie de l'immeuble | identifiant + mot de passe, ou téléphone appairé (§ 4.1) | Tout sur le contenu : créer, modifier, fusionner, clore un constat ; ajouter des pièces ; valider les propositions des visiteurs ; saisir les interventions et les signalements au bailleur ; préparer les mails. |
-| **Super-administrateur** | toi | identifiant + mot de passe (+ TOTP en option) | Tout ce que fait un admin, plus : comptes et rôles, réglages (barème, modération, mails, SMTP), journal de modération, suppression définitive. |
+| **Super-administrateur** | toi | identifiant + mot de passe (+ TOTP en option) | Tout ce que fait un admin, plus : comptes et rôles, réglages (barème, modération, SMTP), journal de modération, suppression définitive. |
 
 - **Pas de connexion Google** : un voisin peu à l'aise avec l'informatique pourrait hésiter à donner son compte Google, et un compte local
   suffit pour deux ou trois personnes. Le super-admin crée les comptes des administrateurs.
@@ -239,8 +239,11 @@ poubelles), dont le mécanisme est repris dans Adria MO. Un **envoi planifié** 
 Règles :
 
 - **Rien n'est rejoué** : si le serveur était arrêté à l'heure prévue, l'envoi part une seule fois au
-  redémarrage, jamais un par échéance manquée. Une routine créée n'envoie rien pour une échéance déjà passée.
-  Après un échec, nouvel essai dix minutes plus tard ; la dernière erreur est montrée dans l'administration.
+  redémarrage, jamais un par échéance manquée. Une routine créée, ou sortie de sa pause, n'envoie rien pour
+  une échéance déjà passée. Après un échec, nouvel essai dix minutes plus tard, puis vingt, puis quarante :
+  **quatre essais au plus par échéance** (un mot de passe révoqué ne doit pas devenir des centaines de
+  connexions refusées par jour). Un « envoyer maintenant » reste possible, et la dernière erreur est montrée
+  dans l'administration.
 - **Ce que le mail contient**, rempli depuis la base : les constats **nouveaux** depuis le dernier envoi,
   les constats **ouverts** avec leur âge, les **photos nouvelles** en pièces jointes, un lien vers la fiche
   publique de chacun. Les photos jointes sont les **copies publiées**, sans GPS ni métadonnées (jamais
@@ -256,9 +259,13 @@ Règles :
   recommandé). Pas de mise en forme HTML.
 - **Aperçu fidèle** avant envoi : l'objet, le corps, l'expéditeur, les destinataires, les copies et la liste
   des photos, produits par le code même de l'envoi ; **envoi immédiat** possible, qui n'use pas l'échéance.
-- Envoyé **à ton nom par ton serveur SMTP** : hôte, port, identifiant et expéditeur dans les réglages
-  (`ADRIAMO__MAIL__*`), mot de passe lu dans un **fichier monté**, comme Mailarr. Sans SMTP configuré,
-  l'administration le dit et rien ne part.
+- Envoyé **à ton nom par ton serveur SMTP**, réglé dans le déploiement (`ADRIAMO__MAIL__*`) : `HOST` et
+  `FROM` (l'adresse de l'expéditeur : ensemble, sans eux rien ne part), `PORT` (587 par défaut), `SECURITY`
+  (`StartTls` par défaut ; `None` réservé à l'attrape-mails du bac à sable, refusé avec un identifiant),
+  `USERNAME` et `PASSWORDFILE` (ensemble : le mot de passe est lu dans un **fichier monté**, comme Mailarr),
+  `FROMNAME`, `PUBLICURL` (l'adresse de la page publique, sans `/` final, en http ou https : sans elle, aucun
+  lien dans les mails ; une valeur invalide empêche le démarrage), `MAXPHOTOS` (10 par défaut) et
+  `MAXPHOTOMEGABYTES` (15 par défaut, de 1 à 25). Sans SMTP réglé, l'administration le dit et rien ne part.
 - **Historique** : chaque envoi (planifié ou immédiat), réussi ou non, est journalisé avec la date, l'objet,
   le nombre de destinataires et de photos et les constats cités. L'inscription dans l'historique de chaque
   constat (« signalé au bailleur le… ») viendra avec les signalements (verticale 2) ; le journal en est la

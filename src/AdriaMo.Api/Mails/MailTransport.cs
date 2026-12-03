@@ -63,10 +63,11 @@ internal sealed class SmtpMailTransport(IOptions<MailOptions> options) : IMailTr
         }
 
         await client.SendAsync(message, cancellationToken);
-        await client.DisconnectAsync(true, cancellationToken);
+        // The server has the mail: a cancelled request must not make the send look as if it had failed.
+        await client.DisconnectAsync(true, CancellationToken.None);
     }
 
-    private static async Task<MimeMessage> BuildAsync(OutgoingMail mail, CancellationToken cancellationToken)
+    internal static async Task<MimeMessage> BuildAsync(OutgoingMail mail, CancellationToken cancellationToken)
     {
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(mail.FromName ?? "", mail.From));
@@ -84,7 +85,7 @@ internal sealed class SmtpMailTransport(IOptions<MailOptions> options) : IMailTr
         return message;
     }
 
-    private static SecureSocketOptions ChooseSecurity(MailOptions smtp)
+    internal static SecureSocketOptions ChooseSecurity(MailOptions smtp)
     {
         if (smtp.Security == MailOptions.NoSecurity)
         {
@@ -95,7 +96,7 @@ internal sealed class SmtpMailTransport(IOptions<MailOptions> options) : IMailTr
     }
 
     // Read at each send, so a rotated secret is picked up; Google shows app passwords in groups separated by spaces.
-    private static async Task<string> ReadPasswordAsync(string file, CancellationToken cancellationToken)
+    internal static async Task<string> ReadPasswordAsync(string file, CancellationToken cancellationToken)
     {
         var raw = await File.ReadAllTextAsync(file, cancellationToken);
         return string.Concat(raw.Where(c => !char.IsWhiteSpace(c)));

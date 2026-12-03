@@ -50,6 +50,12 @@ internal sealed class MailRoutine
     /// <summary>When a send was last tried.</summary>
     public DateTimeOffset? LastAttemptAt { get; set; }
 
+    /// <summary>The day of the scheduled send that is failing, or <c>null</c> when none is.</summary>
+    public DateOnly? FailedSlot { get; set; }
+
+    /// <summary>How many times that scheduled send has failed: the retries wait longer each time and stop at a limit.</summary>
+    public int FailedAttempts { get; set; }
+
     /// <summary>What the last attempt failed with (the kind of error, never its text), or <c>null</c> when it went well.</summary>
     public string? LastError { get; set; }
 

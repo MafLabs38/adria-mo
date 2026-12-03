@@ -156,6 +156,7 @@ public sealed class MailDigestTests
 
         content.Attachments.Select(a => a.Photo.PublishedFileName).Should().Equal("pub-2.jpg", "pub-3.jpg", "pub-4.jpg");
         content.Values["photosRestees"].Should().Be("1", "the oldest is the one left out");
+        content.PhotosLeftOut.Should().Be(1);
     }
 
     [Fact]

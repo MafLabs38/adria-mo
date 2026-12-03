@@ -16,8 +16,9 @@ services:
       ADRIAMO__AUTH__BOOTSTRAPPASSWORDFILE: /run/secrets/super-admin-password
       ADRIAMO__NETWORK__BEHINDPROXY: "true"
       ADRIAMO__PUBLISH__DELAY: ${ADRIAMO_PUBLISH_DELAY:-00:00:03}
-      # Mails go to the catcher below, never out of the sandbox (spec §10.4).
-      ADRIAMO__MAIL__HOST: mail
+      # Mails go to the catcher below, never out of the sandbox (spec §10.4). Set ADRIAMO_MAIL_HOST=mail with `--profile mail`:
+      # without a host, mail is not set up and nothing is sent.
+      ADRIAMO__MAIL__HOST: ${ADRIAMO_MAIL_HOST:-}
       ADRIAMO__MAIL__PORT: "1025"
       ADRIAMO__MAIL__SECURITY: None
       ADRIAMO__MAIL__FROM: ${ADRIAMO_MAIL_FROM:-adria-mo@sandbox.invalid}

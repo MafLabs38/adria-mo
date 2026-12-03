@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AdriaMo.Api.Data.Migrations
 {
     [DbContext(typeof(AdriaMoDbContext))]
-    [Migration("20261203134237_MailRoutines")]
+    [Migration("20261203141152_MailRoutines")]
     partial class MailRoutines
     {
         /// <inheritdoc />
@@ -171,6 +171,12 @@ namespace AdriaMo.Api.Data.Migrations
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("FailedSlot")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Frequency")
                         .IsRequired()

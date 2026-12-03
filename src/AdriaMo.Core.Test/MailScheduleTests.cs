@@ -137,4 +137,17 @@ public sealed class MailScheduleTests
     [InlineData("Weekly")]
     [InlineData("daily")]
     public void A_number_or_another_name_is_not_a_frequency(string? key) => MailFrequencyKey.TryParse(key, out _).Should().BeFalse();
+
+    [Fact]
+    public void A_schedule_forgets_the_fields_its_frequency_does_not_use()
+    {
+        var working = new MailSchedule(MailFrequency.WorkingDays, DayOfWeek.Friday, 17, Nine).Normalized();
+        working.Should().Be(new MailSchedule(MailFrequency.WorkingDays, DayOfWeek.Monday, 1, Nine));
+
+        var weekly = new MailSchedule(MailFrequency.Weekly, DayOfWeek.Friday, 17, Nine).Normalized();
+        weekly.Should().Be(new MailSchedule(MailFrequency.Weekly, DayOfWeek.Friday, 1, Nine));
+
+        var monthly = new MailSchedule(MailFrequency.Monthly, DayOfWeek.Friday, 17, Nine).Normalized();
+        monthly.Should().Be(new MailSchedule(MailFrequency.Monthly, DayOfWeek.Monday, 17, Nine));
+    }
 }

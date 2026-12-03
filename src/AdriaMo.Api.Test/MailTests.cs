@@ -113,20 +113,21 @@ public sealed class MailTests
         var admin = await factory.AdminAsync("envoie");
         var number = await ConstatApiTests.CreateAsync(admin);
         (await ConstatApiTests.PostPieceAsync(admin, number, TestPhotos.Jpeg(gps: true))).EnsureSuccessStatusCode();
-        var routine = await CreateAsync(admin, to: To, cc: "suivi@exemple.test");
+        var routine = await CreateAsync(admin, to: To, cc: "suivi@exemple.test", bcc: "archive@exemple.test");
 
         (await admin.PostAsync($"/api/v1/mail/routines/{routine.Id}/send", null, Ct)).EnsureSuccessStatusCode();
 
         var mail = factory.Transport.Sent.Should().ContainSingle().Subject;
         mail.To.Should().Equal(To);
         mail.Cc.Should().Equal("suivi@exemple.test");
+        mail.Bcc.Should().Equal("archive@exemple.test");
         var attachment = mail.Attachments.Should().ContainSingle().Subject;
         attachment.FileName.Should().Be($"constat-{number}-1.jpg");
         attachment.Path.Should().StartWith(Path.Join(factory.DataFolder, PhotoIntake.DerivedFolder));
         File.Exists(attachment.Path).Should().BeTrue();
         var history = (await admin.GetFromJsonAsync<MailLogDto[]>("/api/v1/mail/history", Ct))!;
         history.Should().ContainSingle().Which.Should().Match<MailLogDto>(l =>
-            l.Succeeded && l.Kind == "manual" && l.Recipients == 2 && l.Photos == 1 && l.Error == null && l.RoutineName == "Point du lundi");
+            l.Succeeded && l.Kind == "manual" && l.Recipients == 3 && l.Photos == 1 && l.Error == null && l.RoutineName == "Point du lundi");
         history[0].ConstatIds.Should().Equal(number);
     }
 
@@ -241,10 +242,94 @@ public sealed class MailTests
         factory.Transport.Attempts.Should().Be(2);
 
         factory.Transport.Failing = false;
-        factory.Clock.Advance(TimeSpan.FromMinutes(10));
+        factory.Clock.Advance(TimeSpan.FromMinutes(19));
+        await scheduler.TickAsync(Ct);
+        factory.Transport.Sent.Should().BeEmpty("after two failures the next try waits twenty minutes");
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(1));
         await scheduler.TickAsync(Ct);
         factory.Transport.Sent.Should().HaveCount(1);
         (await admin.GetFromJsonAsync<MailRoutineDto[]>("/api/v1/mail/routines", Ct))!.Single().LastError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_scheduled_send_is_given_up_after_four_tries_and_tried_again_at_the_next_slot_or_by_hand()
+    {
+        await using var factory = new MailFactory();
+        var admin = await factory.AdminAsync("abandon");
+        var routine = await CreateAsync(admin, frequency: "working-days");
+        var scheduler = factory.Services.GetRequiredService<MailScheduler>();
+        factory.Transport.Failing = true;
+        factory.Clock.Advance(TimeSpan.FromHours(1));
+
+        // Tries at 09:00, 09:10, 09:30 and 10:10, then nothing more for that slot, however long the server waits.
+        foreach (var wait in new[] { 0, 10, 20, 40, 60, 60, 60 })
+        {
+            factory.Clock.Advance(TimeSpan.FromMinutes(wait));
+            await scheduler.TickAsync(Ct);
+        }
+
+        factory.Transport.Attempts.Should().Be(MailDispatcher.MaxAttempts);
+
+        // A new slot is a fresh start: one more try, which fails again.
+        factory.Clock.Advance(TimeSpan.FromDays(1));
+        await scheduler.TickAsync(Ct);
+        factory.Transport.Attempts.Should().Be(MailDispatcher.MaxAttempts + 1);
+
+        // And "send now" is always possible.
+        factory.Transport.Failing = false;
+        (await admin.PostAsync($"/api/v1/mail/routines/{routine.Id}/send", null, Ct)).EnsureSuccessStatusCode();
+        factory.Transport.Sent.Should().HaveCount(1);
+    }
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(2, 20)]
+    [InlineData(3, 40)]
+    [InlineData(4, 60)]
+    [InlineData(9, 60)]
+    [InlineData(100, 60)]
+    public void The_wait_between_tries_doubles_up_to_an_hour(int failures, int minutes) =>
+        MailDispatcher.RetryDelayAfter(failures).Should().Be(TimeSpan.FromMinutes(minutes));
+
+    [Fact]
+    public async Task The_history_is_written_even_when_the_request_is_cancelled_once_the_server_has_the_mail()
+    {
+        await using var factory = new MailFactory();
+        var admin = await factory.AdminAsync("annule");
+        var routine = await CreateAsync(admin);
+        using var cancel = new CancellationTokenSource();
+        factory.Transport.AfterSend = cancel.Cancel;
+
+        var outcome = await factory.Services.GetRequiredService<MailDispatcher>().SendAsync(routine.Id, MailKind.Manual, cancel.Token);
+
+        outcome.Should().Be(SendOutcome.Sent);
+        (await admin.GetFromJsonAsync<MailLogDto[]>("/api/v1/mail/history", Ct)).Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        (await admin.GetFromJsonAsync<MailRoutineDto[]>("/api/v1/mail/routines", Ct))!.Single().LastSentAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task A_day_the_frequency_needs_must_be_given_and_one_it_does_not_need_changes_nothing()
+    {
+        await using var factory = new MailFactory();
+        var admin = await factory.AdminAsync("jours");
+
+        var weekly = await admin.PostAsJsonAsync("/api/v1/mail/routines", Request(frequency: "weekly", weekday: null), Ct);
+        var monthly = await admin.PostAsJsonAsync("/api/v1/mail/routines", Request(frequency: "monthly", dayOfMonth: null), Ct);
+        weekly.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        monthly.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await weekly.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>(Ct))!.Errors["weekday"].Should().Equal("Required");
+        (await monthly.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>(Ct))!.Errors["dayOfMonth"].Should().Equal("Required");
+
+        // A working-day routine ignores them: changing only a weekday it does not use must not skip the send that is due.
+        var routine = await CreateAsync(admin, frequency: "working-days");
+        var scheduler = factory.Services.GetRequiredService<MailScheduler>();
+        factory.Clock.Advance(TimeSpan.FromHours(1));
+        (await admin.PutAsJsonAsync($"/api/v1/mail/routines/{routine.Id}", Request(frequency: "working-days", weekday: 5, dayOfMonth: 17), Ct)).EnsureSuccessStatusCode();
+
+        await scheduler.TickAsync(Ct);
+
+        factory.Transport.Sent.Should().HaveCount(1);
     }
 
     [Fact]
@@ -322,26 +407,28 @@ public sealed class MailTests
         string name = "Point du lundi",
         string to = To,
         string? cc = null,
+        string? bcc = null,
         string subject = "Constats du {{date}}",
         string body = "{{nombreOuverts}} constats ouverts.",
         string frequency = "weekly",
-        int weekday = 1,
-        int dayOfMonth = 1,
+        int? weekday = 1,
+        int? dayOfMonth = 1,
         string sendTime = "09:00",
         bool enabled = true) =>
-        new { name, to, cc, subject, body, frequency, weekday, dayOfMonth, sendTime, enabled };
+        new { name, to, cc, bcc, subject, body, frequency, weekday, dayOfMonth, sendTime, enabled };
 
     private static async Task<MailRoutineDto> CreateAsync(
         HttpClient admin,
         string to = To,
         string? cc = null,
+        string? bcc = null,
         string subject = "Constats du {{date}}",
         string body = "{{nombreOuverts}} constats ouverts.",
         string frequency = "weekly",
         int dayOfMonth = 1,
         bool enabled = true)
     {
-        var response = await admin.PostAsJsonAsync("/api/v1/mail/routines", Request(to: to, cc: cc, subject: subject, body: body, frequency: frequency, dayOfMonth: dayOfMonth, enabled: enabled), Ct);
+        var response = await admin.PostAsJsonAsync("/api/v1/mail/routines", Request(to: to, cc: cc, bcc: bcc, subject: subject, body: body, frequency: frequency, dayOfMonth: dayOfMonth, enabled: enabled), Ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<MailRoutineDto>(Ct))!;
     }
@@ -358,6 +445,9 @@ public sealed class MailTests
 
         public bool Failing { get; set; }
 
+        /// <summary>Something that happens once the server has the mail, such as the request being cancelled.</summary>
+        public Action? AfterSend { get; set; }
+
         public Task SendAsync(OutgoingMail mail, CancellationToken cancellationToken)
         {
             Attempts++;
@@ -367,6 +457,7 @@ public sealed class MailTests
             }
 
             Sent.Add(mail);
+            AfterSend?.Invoke();
             return Task.CompletedTask;
         }
     }

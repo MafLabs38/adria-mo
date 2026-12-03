@@ -10,7 +10,6 @@ public sealed class MailSettingsTests
 {
     [Theory]
     [InlineData("Mail:Host", "smtp.exemple.test", "Mail:From", "")]
-    [InlineData("Mail:From", "asso@exemple.test", "Mail:Host", "")]
     [InlineData("Mail:UserName", "asso", "Mail:PasswordFile", "")]
     [InlineData("Mail:PublicUrl", "https://exemple.test/constats/", "Mail:Host", "")]
     [InlineData("Mail:PublicUrl", "ftp://exemple.test", "Mail:Host", "")]
@@ -22,6 +21,38 @@ public sealed class MailSettingsTests
         var read = () => MailSettings(new() { [key] = value, [otherKey] = otherValue });
 
         read.Should().Throw<OptionsValidationException>();
+    }
+
+    [Fact]
+    public void A_login_is_refused_without_encryption_because_the_password_would_travel_unprotected()
+    {
+        var read = () => MailSettings(new()
+        {
+            ["Mail:Host"] = "smtp.exemple.test",
+            ["Mail:From"] = "asso@exemple.test",
+            ["Mail:Security"] = "None",
+            ["Mail:UserName"] = "asso",
+            ["Mail:PasswordFile"] = "/run/secrets/smtp",
+        });
+
+        read.Should().Throw<OptionsValidationException>().WithMessage("*mail catcher with no login*");
+    }
+
+    [Fact]
+    public void A_catcher_with_no_login_needs_no_encryption()
+    {
+        var settings = MailSettings(new() { ["Mail:Host"] = "mail", ["Mail:From"] = "asso@exemple.test", ["Mail:Security"] = "None" });
+
+        settings.IsConfigured.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_sender_without_a_host_is_no_mail_not_an_error()
+    {
+        // A compose file may set the sender while the host is not set.
+        var settings = MailSettings(new() { ["Mail:From"] = "asso@exemple.test" });
+
+        settings.IsConfigured.Should().BeFalse();
     }
 
     [Fact]
