@@ -1,4 +1,4 @@
-# Adria MO : spécification (v0.8, 2026-11-27)
+# Adria MO : spécification (v0.9, 2026-12-03)
 
 > Outil de **maîtrise d'ouvrage citoyenne** pour l'immeuble Adria : constater, dater et suivre les
 > défauts des parties communes (malfaçons, dégradations, insalubrité, pannes à répétition), suivre
@@ -228,17 +228,42 @@ comprises ; l'ancienneté par tranche. Chaque graphique donne ses chiffres en ta
 ## 9. Mails au bailleur
 
 Une **tâche planifiée dans le back-end**, au modèle de **Mailarr** (l'outil fait pour le dossier des
-poubelles) :
+poubelles), dont le mécanisme est repris dans Adria MO. Un **envoi planifié** (« routine ») est :
 
-- un **envoi** = des **destinataires** (À, Cc, Cci) + un **modèle de mail** à variables + une
-  **fréquence** réglable (chaque mois, chaque semaine, chaque jour ouvré…) et une heure ;
-- le contenu se remplit depuis la base : nouveaux constats, constats ouverts avec leur âge,
-  interventions de la période, coût cumulé, photos nouvelles en pièces jointes, lien vers chaque
-  fiche publique ;
-- **aperçu fidèle** avant envoi (expéditeur, destinataires, copies, photos), envoi immédiat possible ;
-- envoyé **à ton nom par ton serveur SMTP** (mot de passe lu dans un fichier monté, comme Mailarr) ;
-- chaque mail envoyé s'inscrit dans l'historique des constats concernés (« signalé au bailleur le… ») ;
-- plus tard : un **rapport PDF** d'un constat ou d'une période, pour un recommandé, une réunion ou un
+- des **destinataires** (À, Cc, Cci), un **objet** et un **corps** : le modèle de mail, avec des variables
+  `{{nom}}` (liste ci-dessous) ;
+- une **fréquence** et une heure, lues dans le fuseau du bâtiment : **chaque jour ouvré**, **chaque semaine**
+  (un jour de la semaine) ou **chaque mois** (un jour du mois, de 1 à 28) ;
+- un interrupteur (en pause / actif).
+
+Règles :
+
+- **Rien n'est rejoué** : si le serveur était arrêté à l'heure prévue, l'envoi part une seule fois au
+  redémarrage, jamais un par échéance manquée. Une routine créée n'envoie rien pour une échéance déjà passée.
+  Après un échec, nouvel essai dix minutes plus tard ; la dernière erreur est montrée dans l'administration.
+- **Ce que le mail contient**, rempli depuis la base : les constats **nouveaux** depuis le dernier envoi,
+  les constats **ouverts** avec leur âge, les **photos nouvelles** en pièces jointes, un lien vers la fiche
+  publique de chacun. Les photos jointes sont les **copies publiées**, sans GPS ni métadonnées (jamais
+  l'original, qui porte la position) ; au-delà d'un plafond de nombre et de poids (réglable), le mail dit
+  combien de photos sont restées dehors et renvoie vers la fiche. Les constats que l'administrateur garde pour lui (§ 12, verticale 1a) n'y
+  figurent pas.
+- Variables : `{{date}}`, `{{nouveauxConstats}}` (liste), `{{nombreNouveaux}}`, `{{constatsOuverts}}` (liste
+  avec l'âge), `{{nombreOuverts}}`, `{{photosJointes}}`, `{{photosRestees}}`, `{{lienPublic}}`. Les
+  interventions, les coûts et les signalements s'y ajouteront avec les verticales 2 et 3. Une variable
+  inconnue est signalée à l'enregistrement, jamais envoyée telle quelle.
+- **Texte brut** : le mail est un texte, avec ses pièces jointes (lisible partout, copiable dans un
+  recommandé). Pas de mise en forme HTML.
+- **Aperçu fidèle** avant envoi : l'objet, le corps, l'expéditeur, les destinataires, les copies et la liste
+  des photos, produits par le code même de l'envoi ; **envoi immédiat** possible, qui n'use pas l'échéance.
+- Envoyé **à ton nom par ton serveur SMTP** : hôte, port, identifiant et expéditeur dans les réglages
+  (`ADRIAMO__MAIL__*`), mot de passe lu dans un **fichier monté**, comme Mailarr. Sans SMTP configuré,
+  l'administration le dit et rien ne part.
+- **Historique** : chaque envoi (planifié ou immédiat), réussi ou non, est journalisé avec la date, l'objet,
+  le nombre de destinataires et de photos et les constats cités. L'inscription dans l'historique de chaque
+  constat (« signalé au bailleur le… ») viendra avec les signalements (verticale 2) ; le journal en est la
+  source.
+- Qui : un administrateur prépare, aperçoit et envoie ; les réglages SMTP sont ceux du déploiement.
+- Plus tard : un **rapport PDF** d'un constat ou d'une période, pour un recommandé, une réunion ou un
   huissier.
 
 ## 10. Architecture
@@ -419,13 +444,16 @@ tours) et le vérificateur du registre viennent du dépôt commun `review-kit`, 
 l'organisation, à une version épinglée dans `ai-review.yml`. Le projet garde son modèle de menace
 (`docs/THREAT-MODEL.md`) et une note par agent (`.claude/review/`) ; ces fichiers sont ceux du mainteneur.
 
+Décidé le 2026-12-03 (mails, § 9) : le mécanisme de Mailarr est **repris dans Adria MO** (une seule base, les
+constats sont là, pas de second service à relier) plutôt que de faire envoyer les mails par l'instance Mailarr
+existante ; les mails passent **avant le suivi et le chiffrage** (verticales 2 et 3), car leur contenu
+(nouveaux constats, constats ouverts, photos) n'a besoin que de ce qui existe ; les interventions et les
+coûts s'y brancheront ensuite. Les destinataires chez le bailleur se saisissent dans l'administration.
+
 Encore ouvert :
 
-1. Mails : intégrer le mécanisme de Mailarr dans Adria MO (proposé), ou faire envoyer les mails par
-   l'instance Mailarr existante ? (verticale 4)
-2. La structure de l'immeuble (bâtiments, cages, étages, équipements) : à saisir dans le bac à sable,
+1. La structure de l'immeuble (bâtiments, cages, étages, équipements) : à saisir dans le bac à sable,
    pas dans le dépôt.
-3. Les destinataires des mails chez le bailleur (dans l'administration, verticale 4).
 
 ## 13. Découpage en verticales (une démo et une PR chacune)
 
@@ -440,7 +468,8 @@ Encore ouvert :
 2. **Suivi** : interventions, signalements, chantiers, statuts, équipements et récurrence ; QR codes
    d'emplacement.
 3. **Chiffrage et tableaux de bord** : barème, coûts cumulés, KPI.
-4. **Mails** : envois planifiés au modèle de Mailarr, aperçu, historique ; rapport PDF.
+4. **Mails** (réalisée avant les verticales 2 et 3, voir § 12) : envois planifiés au modèle de Mailarr,
+   aperçu, envoi immédiat, historique ; le rapport PDF viendra à part.
 5. **Contributions des visiteurs** : Turnstile, modération IA par OpenAI (comme le forum), doublons,
    file de validation.
 6. **Production** : front sur Cloudflare Pages, publication sur R2, tunnel vers le back-end,
