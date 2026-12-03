@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectNoHorizontalScroll, watchErrors } from './helpers';
 
 // The petition page reads only the published snapshot, and calls the back end for the three things a signer does. Here both are
@@ -15,6 +15,48 @@ const petition = {
   closedAt: null,
 };
 
+// A 1x1 PNG, stretched: the test cares about the gesture, not the picture.
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const HOLE = 120;
+
+/** The back end's puzzle, simulated: a piece to put at `HOLE` (give or take 6 pixels) by a hand, not a jump. */
+async function mockPuzzle(page: Page) {
+  let count = 0;
+  await page.route('**/api/v1/public/petitions/puzzle', (route) =>
+    route.fulfill({
+      json: { id: `P${++count}`, background: PIXEL, piece: PIXEL, width: 300, height: 150, pieceWidth: 56 },
+    }),
+  );
+  await page.route('**/api/v1/public/petitions/puzzle/*/answer', async (route) => {
+    const answer = route.request().postDataJSON() as { x: number; durationMs: number; moves: number };
+    const id = route.request().url().split('/').at(-2);
+    // The back end also asks for a hand's pace (350 ms); its own tests cover that, the gesture here is instant.
+    const fits = Math.abs(answer.x - HOLE) <= 6 && answer.moves >= 3;
+    await (fits
+      ? route.fulfill({ json: { ticket: `T-${id}` } })
+      : route.fulfill({ status: 400, json: { errors: { '': ['Puzzle'] } } }));
+  });
+}
+
+/** Slides the piece with the pointer, in small steps, to where the hole is (or to `at`). */
+async function slidePiece(page: Page, at = HOLE) {
+  const handle = page.getByRole('slider', { name: 'Morceau du puzzle' });
+  await expect(handle).toHaveAttribute('aria-disabled', 'false');
+  const box = await handle.boundingBox();
+  if (!box) {
+    throw new Error('The piece of the puzzle is not on the page.');
+  }
+  const travel = await handle.evaluate(
+    (element) => (element.parentElement as HTMLElement).clientWidth - (element as HTMLElement).offsetWidth,
+  );
+  const goal = (at / 244) * travel;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + goal, y, { steps: 12 });
+  await page.mouse.up();
+}
+
 function snapshot(petitions: unknown[]) {
   return { version: 1, publishedAt: '2026-12-03T10:00:00+01:00', timeZone: 'Europe/Paris', constats: [], petitions };
 }
@@ -23,6 +65,7 @@ test('@smoke an open petition is announced on the home page and signed in three 
   const errors = watchErrors(page);
   const sent: Record<string, unknown>[] = [];
   await page.route('**/data/constats.json', (route) => route.fulfill({ json: snapshot([petition]) }));
+  await mockPuzzle(page);
   // The back end checks the form (the page holds no rule of its own): here it answers as it does.
   await page.route('**/api/v1/public/petitions/4/sign', async (route) => {
     const body = route.request().postDataJSON() as Record<string, string>;
@@ -37,6 +80,10 @@ test('@smoke an open petition is announced on the home page and signed in three 
     }
     if (Object.keys(errors).length > 0) {
       await route.fulfill({ status: 400, json: { errors } });
+      return;
+    }
+    if (!body['ticket']) {
+      await route.fulfill({ status: 400, json: { errors: { '': ['Puzzle'] } } });
       return;
     }
     sent.push(body);
@@ -72,13 +119,31 @@ test('@smoke an open petition is announced on the home page and signed in three 
   await page.getByLabel('Votre adresse mail').fill('marie.dupont@exemple.test');
   await page.getByLabel('Votre cage et votre étage (facultatif)').fill('cage A, 3ᵉ');
   await expectNoHorizontalScroll(page);
+
+  // Without the puzzle, a plain sentence says what to do.
+  await page.getByRole('button', { name: 'Je signe' }).click();
+  await expect(page.getByRole('alert')).toContainText('petit puzzle');
+  expect(sent).toHaveLength(0);
+
+  // A piece left too far: a new puzzle comes, and says so.
+  await slidePiece(page, 40);
+  await expect(page.getByText('Ce n’est pas tout à fait ça.')).toBeVisible();
+  await slidePiece(page);
+  await expect(page.getByText('✔ Bravo, c’est bien placé.')).toBeVisible();
   await page.getByRole('button', { name: 'Je signe' }).click();
 
   await expect(page.getByText('Merci. Regardez vos mails.')).toBeVisible();
   await expect(page.getByText('marie.dupont@exemple.test', { exact: true })).toBeVisible();
   await expect(page.getByText('Votre signature ne compte qu’après.')).toBeVisible();
   expect(sent).toEqual([
-    { firstName: 'Marie', lastName: 'Dupont', email: 'marie.dupont@exemple.test', place: 'cage A, 3ᵉ', website: '' },
+    {
+      firstName: 'Marie',
+      lastName: 'Dupont',
+      email: 'marie.dupont@exemple.test',
+      place: 'cage A, 3ᵉ',
+      website: '',
+      ticket: expect.stringMatching(/^T-P/),
+    },
   ]);
   expect(errors).toEqual([]);
 });
@@ -171,11 +236,13 @@ test('@smoke the home page shows no petition banner when none is open', async ({
 test('@smoke when the server does not answer the signer is told nothing was recorded', async ({ page }) => {
   await page.route('**/data/constats.json', (route) => route.fulfill({ json: snapshot([petition]) }));
   await page.route('**/api/v1/public/petitions/4/sign', (route) => route.abort());
+  await mockPuzzle(page);
 
   await page.goto('./petition/?n=4');
   await page.getByLabel('Votre prénom').fill('Marie');
   await page.getByLabel('Votre nom').fill('Dupont');
   await page.getByLabel('Votre adresse mail').fill('marie.dupont@exemple.test');
+  await slidePiece(page);
   await page.getByRole('button', { name: 'Je signe' }).click();
 
   await expect(page.getByRole('alert')).toContainText('Rien n’est enregistré');

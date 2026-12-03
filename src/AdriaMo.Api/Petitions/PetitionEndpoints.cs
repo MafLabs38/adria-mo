@@ -10,13 +10,16 @@ using Microsoft.Extensions.Options;
 namespace AdriaMo.Api.Petitions;
 
 /// <summary>
-/// The petitions (spec §14). The public part is three calls that need no account: ask to sign, confirm, withdraw. Everything
+/// The petitions (spec §14). The public part is five calls that need no account: get a puzzle, answer it, ask to sign, confirm, withdraw. Everything
 /// else is the administration's.
 /// </summary>
 internal static class PetitionEndpoints
 {
     /// <summary>The name of the rate limit on the public calls.</summary>
     public const string SignLimiter = "petition-sign";
+
+    /// <summary>The name of the rate limit on the puzzle: a signature asks for a puzzle, answers it, and signs.</summary>
+    public const string PuzzleLimiter = "petition-puzzle";
 
     /// <summary>The name of the CORS policy of the public calls, which names the only other site allowed.</summary>
     public const string CorsPolicy = "petitions";
@@ -26,6 +29,10 @@ internal static class PetitionEndpoints
     /// <returns>The group, for chaining.</returns>
     public static RouteGroupBuilder MapPetitions(this RouteGroupBuilder api)
     {
+        var puzzle = api.MapGroup("/public/petitions/puzzle").RequireRateLimiting(PuzzleLimiter).RequireCors(CorsPolicy);
+        puzzle.MapGet("/", NewPuzzle);
+        puzzle.MapPost("/{id}/answer", AnswerPuzzle);
+
         var open = api.MapGroup("/public/petitions").RequireRateLimiting(SignLimiter).RequireCors(CorsPolicy);
         open.MapPost("/{id:int}/sign", SignAsync);
         open.MapPost("/confirm", ConfirmAsync);
@@ -47,10 +54,24 @@ internal static class PetitionEndpoints
 
     // ---- public ----
 
+    private static Results<Ok<PuzzleDto>, ProblemHttpResult> NewPuzzle(PetitionPuzzles puzzles, HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return puzzles.Issue() is { } puzzle
+            ? TypedResults.Ok(puzzle)
+            : Problem(StatusCodes.Status503ServiceUnavailable, "Busy", "Beaucoup de personnes signent en ce moment.");
+    }
+
+    private static Results<Ok<PuzzleTicketDto>, ProblemHttpResult> AnswerPuzzle(string id, PuzzleAnswer answer, PetitionPuzzles puzzles) =>
+        puzzles.Answer(id, answer)
+            ? TypedResults.Ok(new PuzzleTicketDto(id))
+            : Problem(StatusCodes.Status400BadRequest, "Puzzle", "Le puzzle n’est pas réussi.");
+
     private static async Task<Results<Accepted, NotFound, ValidationProblem, ProblemHttpResult>> SignAsync(
         int id,
         SignRequest request,
         PetitionSigning signing,
+        PetitionPuzzles puzzles,
         CancellationToken cancellationToken)
     {
         // A field no person sees: only a robot fills it. It is answered like a success, so it learns nothing.
@@ -63,6 +84,12 @@ internal static class PetitionEndpoints
         if (check.Errors.Count > 0)
         {
             return TypedResults.ValidationProblem(check.Errors);
+        }
+
+        // After the fields: a typo in the address does not cost the signer their puzzle.
+        if (!puzzles.Spend(request.Ticket))
+        {
+            return Problem(StatusCodes.Status400BadRequest, "Puzzle", "Le puzzle n’est pas réussi.");
         }
 
         return await signing.RequestAsync(id, check, cancellationToken) switch
@@ -357,7 +384,8 @@ internal static class PetitionEndpoints
 /// <param name="Email">The address.</param>
 /// <param name="Place">Where the signer lives in the building, or empty.</param>
 /// <param name="Website">A field a person does not see: a robot fills it.</param>
-internal sealed record SignRequest(string? FirstName, string? LastName, string? Email, string? Place, string? Website);
+/// <param name="Ticket">The proof that the puzzle was solved.</param>
+internal sealed record SignRequest(string? FirstName, string? LastName, string? Email, string? Place, string? Website, string? Ticket);
 
 /// <summary>The secret of the link of a mail.</summary>
 /// <param name="Token">The token.</param>

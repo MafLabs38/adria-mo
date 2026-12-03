@@ -632,6 +632,120 @@ public sealed partial class PetitionTests
     }
 
     [Fact]
+    public async Task A_signature_without_a_solved_puzzle_is_refused_and_nothing_is_made()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "sans-puzzle");
+        var url = $"/api/v1/public/petitions/{petition.Id}/sign";
+        var form = new { firstName = "Marie", lastName = "Dupont", email = "marie.dupont@exemple.test" };
+
+        var without = await factory.Client().PostAsJsonAsync(url, form, Ct);
+        var made_up = await factory.Client().PostAsJsonAsync(url, new { form.firstName, form.lastName, form.email, ticket = "inventé" }, Ct);
+
+        without.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await without.Content.ReadAsStringAsync(Ct)).Should().Contain("Puzzle");
+        made_up.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Transport.Sent.Should().BeEmpty();
+        (await Stored(factory)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_solved_puzzle_pays_for_one_signature_only()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "une-fois");
+        var ticket = await SolvePuzzleAsync(factory);
+        var url = $"/api/v1/public/petitions/{petition.Id}/sign";
+
+        var first = await factory.Client().PostAsJsonAsync(url, new { firstName = "A", lastName = "B", email = "a@exemple.test", ticket }, Ct);
+        var again = await factory.Client().PostAsJsonAsync(url, new { firstName = "C", lastName = "D", email = "c@exemple.test", ticket }, Ct);
+
+        first.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        again.StatusCode.Should().Be(HttpStatusCode.BadRequest, "a robot cannot solve one puzzle and sign a thousand times");
+    }
+
+    [Fact]
+    public async Task A_typo_in_the_form_does_not_cost_the_signer_their_puzzle()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "faute");
+        var ticket = await SolvePuzzleAsync(factory);
+        var url = $"/api/v1/public/petitions/{petition.Id}/sign";
+
+        var typo = await factory.Client().PostAsJsonAsync(url, new { firstName = "A", lastName = "B", email = "pas-une-adresse", ticket }, Ct);
+        var fixedForm = await factory.Client().PostAsJsonAsync(url, new { firstName = "A", lastName = "B", email = "a@exemple.test", ticket }, Ct);
+
+        typo.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        fixedForm.StatusCode.Should().Be(HttpStatusCode.Accepted);
+    }
+
+    [Theory]
+    [InlineData(40, 1500, 12, "a piece left far from its hole")]
+    [InlineData(0, 100, 12, "a jump of a script, too quick for a hand")]
+    [InlineData(0, 1500, 1, "a piece that went nowhere on the way")]
+    public async Task A_wrong_answer_uses_the_puzzle_up_and_gives_no_ticket(int offset, int durationMs, int moves, string because)
+    {
+        await using var factory = new PetitionFactory();
+        var puzzle = (await factory.Client().GetFromJsonAsync<PuzzleDto>("/api/v1/public/petitions/puzzle/", Ct))!;
+        var target = factory.Services.GetRequiredService<PetitionPuzzles>().TargetOf(puzzle.Id)!.Value;
+
+        var wrong = await AnswerAsync(factory, puzzle.Id, target + offset, durationMs, moves);
+        var right = await AnswerAsync(factory, puzzle.Id, target);
+
+        wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest, because);
+        right.StatusCode.Should().Be(HttpStatusCode.BadRequest, "one try per puzzle: positions cannot be tried one after the other");
+    }
+
+    [Fact]
+    public async Task A_puzzle_and_its_ticket_are_forgotten_after_a_few_minutes()
+    {
+        await using var factory = new PetitionFactory();
+        var petition = await OpenPetitionAsync(factory, "perime");
+        var late = (await factory.Client().GetFromJsonAsync<PuzzleDto>("/api/v1/public/petitions/puzzle/", Ct))!;
+        var target = factory.Services.GetRequiredService<PetitionPuzzles>().TargetOf(late.Id)!.Value;
+        var ticket = await SolvePuzzleAsync(factory);
+
+        factory.Clock.Advance(PetitionPuzzle.Lifetime + TimeSpan.FromSeconds(1));
+
+        (await AnswerAsync(factory, late.Id, target)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var response = await factory.Client().PostAsJsonAsync(
+            $"/api/v1/public/petitions/{petition.Id}/sign", new { firstName = "A", lastName = "B", email = "a@exemple.test", ticket }, Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task The_puzzle_is_two_pictures_the_size_the_rules_say_and_never_given_twice()
+    {
+        await using var factory = new PetitionFactory();
+        var first = (await factory.Client().GetFromJsonAsync<PuzzleDto>("/api/v1/public/petitions/puzzle/", Ct))!;
+        var second = (await factory.Client().GetFromJsonAsync<PuzzleDto>("/api/v1/public/petitions/puzzle/", Ct))!;
+
+        using var background = SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(first.Background));
+        using var piece = SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(first.Piece));
+
+        (background.Width, background.Height).Should().Be((PetitionPuzzle.Width, PetitionPuzzle.Height));
+        (piece.Width, piece.Height).Should().Be((PetitionPuzzle.PieceWidth, PetitionPuzzle.Height));
+        first.Id.Should().NotBe(second.Id);
+        first.Background.Should().NotBe(second.Background);
+        var solid = Enumerable.Range(0, piece.Width).SelectMany(x => Enumerable.Range(0, piece.Height).Select(y => piece.GetPixel(x, y).Alpha)).Count(a => a == 255);
+        solid.Should().BeInRange(1500, PetitionPuzzle.Body * PetitionPuzzle.PieceWidth, "the piece is a square and a tab, the rest is transparent");
+    }
+
+    [Fact]
+    public async Task The_puzzle_is_limited_per_address_like_the_other_public_calls_but_leaves_room_for_a_signature()
+    {
+        await using var factory = new PetitionFactory(perMinute: 1);
+        var client = factory.Client();
+
+        for (var i = 0; i < 3; i++)
+        {
+            (await client.GetAsync("/api/v1/public/petitions/puzzle/", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        (await client.GetAsync("/api/v1/public/petitions/puzzle/", Ct)).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
     public async Task Two_requests_at_once_for_the_same_address_make_one_signature_and_both_are_answered()
     {
         await using var factory = new PetitionFactory();
@@ -708,9 +822,24 @@ public sealed partial class PetitionTests
 
     // ---- helpers ----
 
-    private static Task<HttpResponseMessage> Sign(
-        PetitionFactory factory, int id, string firstName = "Marie", string lastName = "Dupont", string email = "marie.dupont@exemple.test", string? place = null) =>
-        factory.Client().PostAsJsonAsync($"/api/v1/public/petitions/{id}/sign", new { firstName, lastName, email, place }, Ct);
+    private static async Task<HttpResponseMessage> Sign(
+        PetitionFactory factory, int id, string firstName = "Marie", string lastName = "Dupont", string email = "marie.dupont@exemple.test", string? place = null)
+    {
+        var ticket = await SolvePuzzleAsync(factory);
+        return await factory.Client().PostAsJsonAsync($"/api/v1/public/petitions/{id}/sign", new { firstName, lastName, email, place, ticket }, Ct);
+    }
+
+    /// <summary>Gets a puzzle and slides the piece where the hole is, like a hand: the test knows where it is, a robot does not.</summary>
+    private static async Task<string> SolvePuzzleAsync(PetitionFactory factory)
+    {
+        var puzzle = (await factory.Client().GetFromJsonAsync<PuzzleDto>("/api/v1/public/petitions/puzzle/", Ct))!;
+        var answer = await AnswerAsync(factory, puzzle.Id, factory.Services.GetRequiredService<PetitionPuzzles>().TargetOf(puzzle.Id)!.Value);
+        answer.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await answer.Content.ReadFromJsonAsync<PuzzleTicketDto>(Ct))!.Ticket;
+    }
+
+    private static Task<HttpResponseMessage> AnswerAsync(PetitionFactory factory, string id, int x, int durationMs = 1500, int moves = 12) =>
+        factory.Client().PostAsJsonAsync($"/api/v1/public/petitions/puzzle/{id}/answer", new { x, durationMs, moves }, Ct);
 
     private static Task<HttpResponseMessage> ConfirmAsync(PetitionFactory factory, OutgoingMail mail) =>
         factory.Client().PostAsJsonAsync("/api/v1/public/petitions/confirm", new { token = ConfirmLink().Match(mail.Body).Groups[1].Value }, Ct);

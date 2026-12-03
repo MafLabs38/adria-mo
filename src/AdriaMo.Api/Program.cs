@@ -50,6 +50,7 @@ builder.Services.AddSingleton<MailDispatcher>();
 builder.Services.AddSingleton<MailScheduler>();
 builder.Services.AddHostedService(services => services.GetRequiredService<MailScheduler>());
 builder.Services.AddSingleton<PetitionMailer>();
+builder.Services.AddSingleton<PetitionPuzzles>();
 builder.Services.AddScoped<PetitionSigning>();
 builder.Services.AddPetitionsAccess();
 builder.Services.AddHealthChecks();

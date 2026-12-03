@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type SyntheticEvent } from 'react';
+import { useCallback, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { Api, ApiError } from '../../lib/api';
 import { formatDate } from '../../lib/labels';
 import {
@@ -16,6 +16,7 @@ import {
   type SignForm,
 } from '../../lib/petition';
 import { openPetition, type PublicPetition, type Snapshot } from '../../lib/snapshot';
+import PuzzleCaptcha from './PuzzleCaptcha';
 import { useSnapshot } from './useSnapshot';
 
 interface Props {
@@ -125,6 +126,16 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // The puzzle's ticket, and a counter that asks for a new puzzle once a ticket is spent.
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [puzzles, setPuzzles] = useState(0);
+  const onTicket = useCallback((next: string | null) => {
+    setTicket(next);
+    if (next !== null) {
+      // The sentence that asked for the puzzle has been answered.
+      setProblem(null);
+    }
+  }, []);
 
   const set = (field: keyof SignForm) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setForm((previous) => ({ ...previous, [field]: event.target.value }));
@@ -138,12 +149,19 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
     setErrors({});
     setProblem(null);
     try {
-      await askToSign(api, petition.id, form, website);
+      await askToSign(api, petition.id, form, website, ticket ?? '');
       setSent(true);
+      setTicket(null);
+      setPuzzles((count) => count + 1);
     } catch (error) {
       const fields = error instanceof ApiError && error.status === 400 ? fieldMessages(error) : {};
       setErrors(fields);
       setProblem(Object.keys(fields).length > 0 ? null : problemMessage(error));
+      // A mistake in a field keeps the solved puzzle; any other answer has spent it (if there was one).
+      if (ticket !== null && Object.keys(fields).length === 0) {
+        setTicket(null);
+        setPuzzles((count) => count + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -220,6 +238,7 @@ function SignForm({ petition, api }: Readonly<{ petition: PublicPetition; api: A
           />
         </label>
       </div>
+      <PuzzleCaptcha key={puzzles} api={api} onTicket={onTicket} />
       {problem ? <Notice tone="bad">{problem}</Notice> : null}
       <button type="submit" disabled={busy} className={BIG_BUTTON}>
         {busy ? 'Un instant…' : 'Je signe'}

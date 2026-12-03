@@ -37,7 +37,7 @@ cd web && yarn install && yarn dev
 The site can live under a path of another site (spec §10.5): build it with `ADRIAMO_BASE=/constats/ yarn build`. This is a
 build-time variable of the site, distinct from the `ADRIAMO__*` settings of the back end. `PUBLIC_ADRIAMO_DATA_URL` (where the
 published snapshot is read, default `<base>data/`) and `PUBLIC_ADRIAMO_API_URL` (the API, default `/api/v1`: the administration always uses the same origin; the public petition page
-calls it too, for its three public calls, and may be served from another origin, see `ADRIAMO__PETITIONS__PUBLICORIGIN`)
+calls it too, for its public calls, and may be served from another origin, see `ADRIAMO__PETITIONS__PUBLICORIGIN`)
 are build-time variables too.
 
 The whole thing as in production, with a static server standing for the CDN: [deploy/sandbox](deploy/sandbox/README.md).

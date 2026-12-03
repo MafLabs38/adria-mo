@@ -83,6 +83,9 @@ export function fieldMessages(error: ApiError): Partial<Record<keyof SignForm, s
 /** What to tell the signer when a call fails for another reason than a wrong field. */
 export function problemMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 400 && error.codes['']?.includes('Puzzle')) {
+      return 'Faites d’abord le petit puzzle : glissez le morceau à sa place.';
+    }
     switch (error.status) {
       case 409:
         return 'Cette pétition est terminée. On ne peut plus la signer.';
@@ -118,9 +121,12 @@ function trimmed(form: SignForm): SignForm {
   };
 }
 
-/** Asks to sign: the back end sends a mail to confirm. `website` is the field only a robot fills. */
-export function askToSign(api: Api, petitionId: number, form: SignForm, website = ''): Promise<unknown> {
-  return api.post(`/public/petitions/${petitionId}/sign`, { ...trimmed(form), website });
+/**
+ * Asks to sign: the back end sends a mail to confirm. `website` is the field only a robot fills; `ticket` is what a solved puzzle
+ * gives (spec §14.5).
+ */
+export function askToSign(api: Api, petitionId: number, form: SignForm, website = '', ticket = ''): Promise<unknown> {
+  return api.post(`/public/petitions/${petitionId}/sign`, { ...trimmed(form), website, ticket });
 }
 
 export function confirmSignature(api: Api, token: string): Promise<Confirmed> {

@@ -80,6 +80,10 @@ describe('problemMessage', () => {
     expect(problemMessage(new ApiError(status, {}, 'x'))).toContain(part);
   });
 
+  it('asks for the puzzle when the signature comes without one', () => {
+    expect(problemMessage(new ApiError(400, { '': ['Puzzle'] }, 'x'))).toContain('puzzle');
+  });
+
   it('tells a busy server from a mail that is not set up', () => {
     const busy = problemMessage(new ApiError(503, { '': ['Busy'] }, 'x'));
     expect(busy).toContain('en ce moment');
@@ -121,6 +125,7 @@ describe('the three calls', () => {
       email: 'm@exemple.test',
       place: '',
       website: '',
+      ticket: '',
     });
     expect((init.headers as Record<string, string>)['X-Adria-Mo']).toBe('1');
     expect(init.credentials).toBe('same-origin');

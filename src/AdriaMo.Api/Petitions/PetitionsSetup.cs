@@ -21,6 +21,14 @@ internal static class PetitionsSetup
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
         }));
 
+        services.AddRateLimiter(limiter => limiter.AddPolicy(PetitionEndpoints.PuzzleLimiter, context =>
+        {
+            var perMinute = context.RequestServices.GetRequiredService<IOptions<PetitionOptions>>().Value.SignaturesPerMinute * 3;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+        }));
+
         // No CORS anywhere else (spec §2.1). The public calls allow the one site the settings name, no cookie, and the header
         // of the application, which keeps a plain form of another site from reaching them.
         services.AddOptions<CorsOptions>().Configure<IOptions<PetitionOptions>>((cors, petitions) =>
@@ -28,7 +36,7 @@ internal static class PetitionsSetup
             {
                 if (petitions.Value.PublicOriginOrNull is { } origin)
                 {
-                    policy.WithOrigins(origin).WithMethods("POST").WithHeaders("Content-Type", Security.AppHeaderMiddleware.Header);
+                    policy.WithOrigins(origin).WithMethods("GET", "POST").WithHeaders("Content-Type", Security.AppHeaderMiddleware.Header);
                 }
             }));
         services.AddCors();

@@ -313,9 +313,9 @@ non validée, aucun original de photo.
 
 **Une seule exception : signer une pétition (§ 14).** La page d'une pétition lit son texte et son nombre
 de signatures dans la photographie, comme le reste, et reste donc lisible back-end arrêté. Seules les
-trois actions du signataire (demander à signer, confirmer, retirer) appellent l'API ; back-end arrêté,
-le formulaire dit « réessayez plus tard » et rien n'est enregistré. Ces trois appels sont les seuls
-ouverts sans compte : pas de cookie, l'en-tête propre à l'application exigé, et, quand la partie
+actions du signataire (demander et résoudre le puzzle, demander à signer, confirmer, retirer) appellent
+l'API ; back-end arrêté, le formulaire dit « réessayez plus tard » et rien n'est enregistré. Ces
+appels (cinq routes) sont les seuls ouverts sans compte : pas de cookie, l'en-tête propre à l'application exigé, et, quand la partie
 publique est servie depuis une autre adresse que le back-end, **un seul autre site autorisé**
 (`ADRIAMO__PETITIONS__PUBLICORIGIN`). Aucune autre route n'accepte de requête d'un autre site.
 
@@ -516,7 +516,8 @@ pas changé) et **très simple** : le public visé est peu à l'aise avec le num
 ### 14.1 Le parcours du signataire
 
 1. Il ouvre la pétition (l'accueil annonce celle qui est ouverte), lit le texte, remplit **trois champs**
-   (prénom, nom, adresse mail) et un quatrième facultatif (cage et étage), puis appuie sur **« Je signe »**.
+   (prénom, nom, adresse mail) et un quatrième facultatif (cage et étage), **glisse le morceau d'un petit
+   puzzle à sa place** (§ 14.5), puis appuie sur **« Je signe »**.
 2. Le serveur lui envoie un **mail de confirmation**. Il ouvre le lien et appuie sur **« Je confirme »** :
    la signature compte alors. Ouvrir le lien ne confirme rien (un logiciel de messagerie qui ouvre les
    liens ne doit signer pour personne) ; le secret du lien est dans la partie `#` de l'adresse, qui ne
@@ -576,11 +577,23 @@ marquées **« sur papier »** partout, et il garde les feuilles scannées comme
 
 ### 14.5 Contre les abus
 
-Un champ que personne ne voit (seul un robot le remplit) ; une limite de demandes par minute et par
-adresse IP (`ADRIAMO__PETITIONS__SIGNATURESPERMINUTE`, 10 par défaut) ; une signature par adresse ; des
-noms refusés quand ils contiennent un chiffre, un `@`, une barre ou une forme d'adresse web (`http`, `www`,
-`mot.domaine`) ; les initiales (« J. Dupont ») restent permises. Turnstile viendra avec les
-contributions des visiteurs (§ 6).
+**Un puzzle avant « Je signe »** : une image avec un trou et un morceau à glisser dedans, avec le doigt,
+la souris ou les flèches du clavier, sans rien à lire. Le serveur le dessine (une image inventée à chaque
+fois, jamais une photo de l'immeuble), garde en mémoire où est le trou, et donne un **ticket** quand le
+morceau est à moins de 6 pixels du trou **et** que le geste ressemble à une main (au moins 0,35 s et trois
+positions : un script saute). Un puzzle ne répond **qu'une fois**, juste ou faux : on ne peut pas essayer
+des positions ; il vaut cinq minutes ; un ticket paie **une** signature. Une faute dans le formulaire ne
+coûte pas le puzzle (le ticket n'est dépensé qu'après la vérification des champs). Pas plus de 4 000
+puzzles en attente à la fois ; le tout est en mémoire (un redémarrage les oublie, la page en redemande un).
+C'est un garde-fou « maison », sans service extérieur : il arrête les robots qui remplissent un
+formulaire, pas un robot qui sait lire une image ; contre celui-là, la confirmation par mail, le plafond de
+mails et les limites ci-dessous restent les défenses.
+
+Aussi : un champ que personne ne voit (seul un robot le remplit) ; une limite de demandes par minute et par
+adresse IP (`ADRIAMO__PETITIONS__SIGNATURESPERMINUTE`, 10 par défaut ; le puzzle a une limite trois fois plus
+large, puisqu'une signature en fait trois appels) ; une signature par adresse ; des noms refusés quand ils
+contiennent un chiffre, un `@`, une barre ou une forme d'adresse web (`http`, `www`, `mot.domaine`) ; les
+initiales (« J. Dupont ») restent permises. Turnstile viendra avec les contributions des visiteurs (§ 6).
 
 ### 14.6 Données personnelles
 
