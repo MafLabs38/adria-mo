@@ -358,7 +358,7 @@ proposer des PR. On le traite comme un vrai projet, au niveau de Portarr.
     puis classer, publier) ;
   - **tests de mutation** (Stryker.NET et Stryker JS, modèles `mutation-dotnet` / `mutation-node`) ;
   - SonarQube (quality gate), **CodeQL**, gitleaks ;
-  - les **quatre agents de revue** (`ai-review.yml` : tests, qualité, sécurité, architecture) et `review-decisions`, comme sur Portarr.
+  - les **agents de revue** du dépôt commun `review-kit` (`ai-review.yml`, version épinglée, qui liste les agents) et `review-decisions`, comme sur les autres projets ; le modèle de menace du projet est `docs/THREAT-MODEL.md`.
 - **Ce qu'impose un dépôt public** :
   - **le dépôt ne contient que le code et la structure** : aucune donnée, aucun secret, aucune
     adresse email, aucune vraie photo, aucun rapport. Tout cela vit dans la base et le volume. Les
@@ -397,6 +397,11 @@ l'administration : les pages publiques n'en ont pas, et rien de l'API n'est jama
 téléphone. Les clés qui signent les cookies de session sont gardées dans le volume de données, à
 côté de la base : une mise à jour du back-end ne déconnecte personne, et surtout pas les téléphones
 appairés.
+
+Décidé le 2026-12-03 : les agents de revue, leurs règles (trois niveaux : bloquant, à corriger, détail ; deux
+tours) et le vérificateur du registre viennent du dépôt commun `review-kit`, comme pour les autres projets de
+l'organisation, à une version épinglée dans `ai-review.yml`. Le projet garde son modèle de menace
+(`docs/THREAT-MODEL.md`) et une note par agent (`.claude/review/`) ; ces fichiers sont ceux du mainteneur.
 
 Encore ouvert :
 
