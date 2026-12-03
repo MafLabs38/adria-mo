@@ -10,11 +10,14 @@ Nothing of the maintainer's machine is in this folder. A start script outside th
 
 | Variable | What |
 |---|---|
-| `ADRIAMO_STATE` | a folder outside the repository, holding `data/` and `publish/` (owned by user `1654`, the user of the image) and `super-admin-password` (readable by that user) |
+| `ADRIAMO_STATE` | a folder outside the repository, holding `data/` and `publish/` (owned by user `1654`, the user of the image), `super-admin-password` (readable by that user) and `mail-ui-auth` (an htpasswd line, `user:hash`, for the page of the mail catcher) |
 | `ADRIAMO_SUPER_ADMIN` | the user name of the super-admin created at first start |
 | `ADRIAMO_PORT` | the port of the static server (default `8490`) |
 | `ADRIAMO_IMAGE` | the back-end image (default `ghcr.io/maflabs38/adria-mo:develop`) |
 | `ADRIAMO_SITE` | the built front (default `../../web/dist`) |
+| `ADRIAMO_PUBLIC_URL` | the address of the public page, without a trailing slash: the links to the constats in the mails (none when unset) |
+| `ADRIAMO_MAIL_HOST` | `mail`, the catcher of the `mail` profile, to set the back end up to send to it; unset, mail is not set up and nothing is sent (the sandbox of the pipeline) |
+| `ADRIAMO_MAIL_PORT`, `ADRIAMO_MAIL_FROM` | the port of the mail catcher page (default `8492`) and the sender address of the mails (default `adria-mo@sandbox.invalid`) |
 | `ADRIAMO_TRUSTED_PROXY` | the address of the HTTPS proxy in front of the port, the only one whose `X-Forwarded-For` is believed (the login limit is per client address); default `127.0.0.1/32`, nothing trusted |
 
 ```bash
@@ -22,6 +25,13 @@ cd web && yarn build && cd ..
 docker compose -f deploy/sandbox/compose.yaml up -d
 docker compose -f deploy/sandbox/compose.yaml stop backend   # the public page stays online
 ```
+
+## Mails
+
+The planned mails (spec §9) go to a mail catcher (Mailpit) in the same compose file, started with `--profile mail` and `ADRIAMO_MAIL_HOST=mail`: nothing is
+sent to anyone. Its page, on
+`ADRIAMO_MAIL_PORT`, asks for the login of `mail-ui-auth`, and keeps the last 200 mails in memory (a restart empties it). Make
+the file with `openssl passwd -apr1`: `printf '%s:%s\n' "$USER_NAME" "$(openssl passwd -apr1 "$PASSWORD")" > mail-ui-auth`.
 
 ## Trying it from a phone
 

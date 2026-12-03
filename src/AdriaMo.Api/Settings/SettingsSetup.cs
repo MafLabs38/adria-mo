@@ -23,6 +23,21 @@ internal static class SettingsSetup
                 "Auth:BootstrapUserName and Auth:BootstrapPasswordFile go together.")
             .ValidateOnStart();
         services.AddOptions<PublishOptions>().Bind(configuration.GetSection(PublishOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<MailOptions>()
+            .Bind(configuration.GetSection(MailOptions.Section))
+            .ValidateDataAnnotations()
+            .Validate(o => string.IsNullOrWhiteSpace(o.Host) || !string.IsNullOrWhiteSpace(o.From), "Mail:Host needs Mail:From.")
+            .Validate(
+                o => o.Security != MailOptions.NoSecurity || string.IsNullOrWhiteSpace(o.UserName),
+                "Mail:Security=None is for a mail catcher with no login: a password would travel unprotected.")
+            .Validate(
+                o => string.IsNullOrWhiteSpace(o.UserName) == string.IsNullOrWhiteSpace(o.PasswordFile),
+                "Mail:UserName and Mail:PasswordFile go together.")
+            .Validate(
+                o => o.PublicBaseUrl is not { } text
+                    || (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && !text.EndsWith('/')),
+                "Mail:PublicUrl is an http(s) address without a trailing slash.")
+            .ValidateOnStart();
         services.AddOptions<NetworkOptions>().Bind(configuration.GetSection(NetworkOptions.Section));
         return services;
     }

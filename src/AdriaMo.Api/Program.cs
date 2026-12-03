@@ -3,6 +3,7 @@ using AdriaMo.Api.Accounts;
 using AdriaMo.Api.Constats;
 using AdriaMo.Api.Data;
 using AdriaMo.Api.Inbox;
+using AdriaMo.Api.Mails;
 using AdriaMo.Api.Photos;
 using AdriaMo.Api.Publishing;
 using AdriaMo.Api.Security;
@@ -42,6 +43,11 @@ builder.Services.AddSingleton<PublisherSettings>();
 builder.Services.AddSingleton<IPublishTarget, FolderPublishTarget>();
 builder.Services.AddSingleton<SnapshotPublisher>();
 builder.Services.AddHostedService(services => services.GetRequiredService<SnapshotPublisher>());
+builder.Services.AddSingleton<IMailTransport, SmtpMailTransport>();
+builder.Services.AddSingleton<MailComposer>();
+builder.Services.AddSingleton<MailDispatcher>();
+builder.Services.AddSingleton<MailScheduler>();
+builder.Services.AddHostedService(services => services.GetRequiredService<MailScheduler>());
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -75,7 +81,8 @@ app.MapGroup("/api/v1")
     .MapUsers()
     .MapDevices()
     .MapConstats()
-    .MapInbox();
+    .MapInbox()
+    .MapMail();
 
 await app.RunAsync();
 
