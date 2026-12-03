@@ -1,4 +1,4 @@
-# Advisory AI review of pull requests by the six agents of MafLabs38/review-kit (tests, quality, security, architecture, spec, simplicity).
+# Advisory AI review of pull requests by the agents of MafLabs38/review-kit (the matrix below lists them).
 # Their rules, their personas and the actions that run them live in review-kit, at the commit pinned below (Dependabot proposes the next).
 # What this project adds: its threat model (docs/THREAT-MODEL.md) and its notes for an agent (.claude/review/<agent>.md).
 # They never block a merge: SonarQube, CodeQL and the tests do; the register of decisions (review-decisions.yml) is checked apart.
@@ -77,7 +77,7 @@ jobs:
     name: ai-review publish (${{ matrix.agent }})
     runs-on: ubuntu-latest
     needs: [enabled, review]
-    # Not for a run that was cancelled (a new label): its report would replace the one being written
+    # Not for a run that was cancelled (a new push or the ai-review label): its report would replace the one being written
     if: ${{ !cancelled() && needs.enabled.outputs.on == 'true' && needs.review.result != 'skipped' }}
     permissions:
       contents: read

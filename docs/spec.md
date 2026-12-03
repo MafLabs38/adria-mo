@@ -400,7 +400,7 @@ appairés.
 
 Décidé le 2026-12-03 : les agents de revue, leurs règles (trois niveaux : bloquant, à corriger, détail ; deux
 tours) et le vérificateur du registre viennent du dépôt commun `review-kit`, comme pour les autres projets de
-l'organisation, à une version épinglée (v1.2.0, qui ajoute l'agent « simplicité »). Le projet garde son modèle de menace
+l'organisation, à une version épinglée dans `ai-review.yml`. Le projet garde son modèle de menace
 (`docs/THREAT-MODEL.md`) et une note par agent (`.claude/review/`) ; ces fichiers sont ceux du mainteneur.
 
 Encore ouvert :
