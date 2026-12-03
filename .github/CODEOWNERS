@@ -6,6 +6,7 @@
 /CLAUDE.md                     @Maf38
 /docs/spec.md                  @Maf38
 /docs/review-decisions/README.md @Maf38
+/docs/THREAT-MODEL.md           @Maf38
 # The settings of the quality gates: a pull request must not lower them unseen.
 /.editorconfig                 @Maf38
 /Directory.Build.props         @Maf38

@@ -358,7 +358,7 @@ proposer des PR. On le traite comme un vrai projet, au niveau de Portarr.
     puis classer, publier) ;
   - **tests de mutation** (Stryker.NET et Stryker JS, modèles `mutation-dotnet` / `mutation-node`) ;
   - SonarQube (quality gate), **CodeQL**, gitleaks ;
-  - les **quatre agents de revue** (`ai-review.yml` : tests, qualité, sécurité, architecture) et `review-decisions`, comme sur Portarr.
+  - les **agents de revue** du dépôt commun `review-kit` (`ai-review.yml`, version épinglée : tests, qualité, sécurité, architecture, spec et simplicité) et `review-decisions`, comme sur les autres projets ; le modèle de menace du projet est `docs/THREAT-MODEL.md`.
 - **Ce qu'impose un dépôt public** :
   - **le dépôt ne contient que le code et la structure** : aucune donnée, aucun secret, aucune
     adresse email, aucune vraie photo, aucun rapport. Tout cela vit dans la base et le volume. Les

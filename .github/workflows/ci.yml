@@ -40,9 +40,6 @@ jobs:
           cache: yarn
           cache-dependency-path: web/yarn.lock
       - run: dotnet format src/AdriaMo.slnx --verify-no-changes
-      # The checker of the review decisions (docs/review-decisions/README.md) has its own tests, run here.
-      - run: python3 -I -m unittest -q
-        working-directory: tools/review-decisions
       - run: yarn install --frozen-lockfile
         working-directory: web
       - run: yarn lint
