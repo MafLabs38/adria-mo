@@ -45,7 +45,8 @@ namespace AdriaMo.Api.Data.Migrations
                     ConfirmedAt = table.Column<long>(type: "INTEGER", nullable: true),
                     ConfirmTokenHash = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     WithdrawTokenHash = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
-                    ConfirmationSentAt = table.Column<long>(type: "INTEGER", nullable: true)
+                    ConfirmationSentAt = table.Column<long>(type: "INTEGER", nullable: true),
+                    ReceiptSentAt = table.Column<long>(type: "INTEGER", nullable: true)
                 },
                 constraints: table =>
                 {

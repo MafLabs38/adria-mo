@@ -163,13 +163,6 @@ public static partial class PetitionRules
     /// <returns>Whether it may.</returns>
     public static bool MaySendAgain(DateTimeOffset? lastSent, DateTimeOffset now) => lastSent is not { } sent || now - sent >= ResendDelay;
 
-    /// <summary>Whether a signature that nobody confirmed is forgotten: its link, the last one sent, is too old.</summary>
-    /// <param name="linkSentAt">When its confirmation link last left, or, if none did, when the signature was asked.</param>
-    /// <param name="now">The instant now.</param>
-    /// <param name="pendingDays">How many days a link works.</param>
-    /// <returns>Whether it is forgotten.</returns>
-    public static bool IsExpired(DateTimeOffset linkSentAt, DateTimeOffset now, int pendingDays) => linkSentAt < ExpiryLimit(now, pendingDays);
-
     /// <summary>The instant before which an unconfirmed signature, by the date of its link, is forgotten.</summary>
     /// <param name="now">The instant now.</param>
     /// <param name="pendingDays">How many days a link works.</param>

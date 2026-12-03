@@ -63,6 +63,8 @@ public sealed class PetitionRulesTests
     [InlineData("www.piege.fr")]
     [InlineData("piege.fr/compte")]
     [InlineData("compte.piege")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
     public void A_name_that_looks_like_a_robot_or_a_mistake_is_refused(string name)
     {
         var check = PetitionRules.CheckSignature(name, "Ben", "ali@exemple.test", null, emailRequired: true);
@@ -139,13 +141,8 @@ public sealed class PetitionRulesTests
     }
 
     [Fact]
-    public void An_unconfirmed_signature_is_forgotten_when_its_last_link_is_older_than_the_delay()
-    {
-        PetitionRules.IsExpired(At.AddDays(-7), At, 7).Should().BeFalse("exactly seven days: the link still works");
-        PetitionRules.IsExpired(At.AddDays(-7).AddSeconds(-1), At, 7).Should().BeTrue();
-        PetitionRules.IsExpired(At.AddDays(-1), At, 7).Should().BeFalse();
+    public void The_limit_of_an_unconfirmed_signature_is_the_delay_before_now() =>
         PetitionRules.ExpiryLimit(At, 7).Should().Be(At.AddDays(-7));
-    }
 
     [Theory]
     [InlineData(PetitionStatus.Draft, false)]

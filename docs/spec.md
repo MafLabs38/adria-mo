@@ -560,13 +560,15 @@ marquées **« sur papier »** partout, et il garde les feuilles scannées comme
 - Une **signature non confirmée** est oubliée **7 jours après le dernier lien envoyé**
   (`ADRIAMO__PETITIONS__PENDINGDAYS`) : un nom et une adresse ne sont pas gardés pour rien. Il n'y a pas de
   tâche de fond : le ménage se fait à chaque demande de signature, à chaque ouverture d'un lien de
-  confirmation et quand un administrateur ouvre la liste des pétitions (donc même pour une pétition
+  confirmation (même d'un lien inconnu ou trop ancien) et quand un administrateur ouvre la liste des pétitions (donc même pour une pétition
   terminée). Une signature retirée est effacée aussitôt.
 - Quelqu'un qui **signe deux fois** n'est compté qu'une fois ; il reçoit un mail « vous avez déjà signé »
   avec sa référence. Le serveur répond de la même façon dans tous les cas : il ne révèle pas si une
   adresse a déjà signé. Un mail n'est pas renvoyé à la même signature avant **2 minutes**, et le serveur
-  n'envoie pas plus de **200 mails par heure** pour les pétitions (`ADRIAMO__PETITIONS__MAILSPERHOUR`) : au-delà,
-  la page dit que beaucoup de monde signe et propose de réessayer plus tard ou de signer sur papier.
+  n'envoie pas plus de **200 mails par heure** pour les pétitions, tous mails confondus (confirmations, « déjà
+  signé », reçus ; `ADRIAMO__PETITIONS__MAILSPERHOUR`, compté en mémoire : un redémarrage le remet à zéro) :
+  au-delà, la page dit que beaucoup de monde signe et propose de réessayer plus tard ou de signer sur papier ;
+  un reçu qui n'a pas pu partir pour cette raison repart quand le signataire rouvre son lien.
 - Si le mail de confirmation ne peut pas partir (quelle que soit la raison : serveur absent, adresse
   refusée), le signataire est prévenu et rien n'est compté ; si c'est le reçu, la signature compte, la page
   le dit et donne la référence, et le reçu repart quand le signataire rouvre son lien.

@@ -93,8 +93,7 @@ internal sealed partial class PetitionSigning(
             return SignOutcome.Accepted;
         }
 
-        var hourAgo = now - TimeSpan.FromHours(1);
-        if (await db.PetitionSignatures.CountAsync(s => s.ConfirmationSentAt > hourAgo, cancellationToken) >= options.Value.MailsPerHour)
+        if (!mailer.TryReserve())
         {
             return SignOutcome.Busy;
         }
@@ -132,6 +131,9 @@ internal sealed partial class PetitionSigning(
             return (ConfirmOutcome.Unknown, null);
         }
 
+        // A link too old is a link already forgotten: the purge of what nobody confirmed runs first.
+        var now = time.GetUtcNow();
+        await PetitionRetention.ForgetExpiredAsync(db, now, options.Value.PendingDays, cancellationToken);
         var hash = PetitionToken.Hash(token.Trim());
         var signature = await db.PetitionSignatures.FirstOrDefaultAsync(s => s.ConfirmTokenHash == hash, cancellationToken);
         if (signature is null)
@@ -143,14 +145,6 @@ internal sealed partial class PetitionSigning(
         if (signature.ConfirmedAt is not null)
         {
             return (ConfirmOutcome.Confirmed, await AlreadyConfirmedAsync(petition, signature, cancellationToken));
-        }
-
-        var now = time.GetUtcNow();
-        if (PetitionRules.IsExpired(signature.ConfirmationSentAt ?? signature.CreatedAt, now, options.Value.PendingDays))
-        {
-            db.PetitionSignatures.Remove(signature);
-            await db.SaveChangesAsync(cancellationToken);
-            return (ConfirmOutcome.Unknown, null);
         }
 
         if (!PetitionRules.IsOpenForSignatures(petition.Status))
@@ -238,15 +232,28 @@ internal sealed partial class PetitionSigning(
     /// <summary>Makes a link to withdraw and sends the receipt that carries it; only the fingerprint of the link is kept.</summary>
     private async Task<bool> TrySendReceiptAsync(Petition petition, PetitionSignature signature, CancellationToken cancellationToken)
     {
+        if (!mailer.TryReserve())
+        {
+            return false;
+        }
+
         var withdrawToken = PetitionToken.Create();
-        signature.WithdrawTokenHash = PetitionToken.Hash(withdrawToken);
-        await db.SaveChangesAsync(cancellationToken);
+        var hash = PetitionToken.Hash(withdrawToken);
+        var before = signature.WithdrawTokenHash;
+        // Two requests can arrive together (a mail's link scanner opens the link as the person does): only the one that changes the
+        // link sends the receipt, so that the receipt which arrives carries the link that works.
+        var claimed = await db.PetitionSignatures
+            .Where(s => s.Id == signature.Id && s.ReceiptSentAt == null && s.WithdrawTokenHash == before)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.WithdrawTokenHash, hash), cancellationToken);
+        if (claimed == 0)
+        {
+            return true;
+        }
+
+        await db.Entry(signature).ReloadAsync(cancellationToken);
         try
         {
             await mailer.SendReceiptAsync(petition, signature, withdrawToken, cancellationToken);
-            signature.ReceiptSentAt = time.GetUtcNow();
-            await db.SaveChangesAsync(cancellationToken);
-            return true;
         }
         catch (Exception exception) when (IsMailFailure(exception, cancellationToken))
         {
@@ -254,6 +261,10 @@ internal sealed partial class PetitionSigning(
             LogMailFailed(logger, exception.GetType().Name);
             return false;
         }
+
+        signature.ReceiptSentAt = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private async Task<bool> AlreadyThereAsync(int petitionId, string? email, CancellationToken cancellationToken)
@@ -262,10 +273,7 @@ internal sealed partial class PetitionSigning(
         return await db.PetitionSignatures.AnyAsync(s => s.PetitionId == petitionId && s.Email == email, cancellationToken);
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Any failure of the transport is a mail that did not leave (an unknown recipient, a refused login, a lost connection): the signer is told and nothing is lost. Cancellation is not one.")]
+    /// <summary>Any failure of the transport is a mail that did not leave (an unknown recipient, a refused login, a lost connection).</summary>
     private static bool IsMailFailure(Exception exception, CancellationToken cancellationToken) =>
         exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
 

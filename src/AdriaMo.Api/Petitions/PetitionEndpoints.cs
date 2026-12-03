@@ -103,6 +103,7 @@ internal static class PetitionEndpoints
     private static async Task<Ok<PetitionDto[]>> ListAsync(
         AdriaMoDbContext db, IOptions<PetitionOptions> options, TimeProvider time, CancellationToken cancellationToken)
     {
+        // Opening the list is also the housekeeping of what nobody confirmed (spec §14.4): there is no background job.
         await PetitionRetention.ForgetExpiredAsync(db, time.GetUtcNow(), options.Value.PendingDays, cancellationToken);
         var petitions = await db.Petitions.AsNoTracking().OrderByDescending(p => p.Id).ToListAsync(cancellationToken);
         var counts = await db.PetitionSignatures.AsNoTracking()

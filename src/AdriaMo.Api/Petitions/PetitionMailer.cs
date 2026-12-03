@@ -14,10 +14,46 @@ namespace AdriaMo.Api.Petitions;
 /// <param name="transport">Takes the mail out of the back end.</param>
 /// <param name="mail">The mail settings.</param>
 /// <param name="building">The building settings.</param>
-internal sealed class PetitionMailer(IMailTransport transport, IOptions<MailOptions> mail, IOptions<BuildingOptions> building)
+/// <param name="petitions">The petition settings.</param>
+/// <param name="time">The clock.</param>
+internal sealed class PetitionMailer(
+    IMailTransport transport,
+    IOptions<MailOptions> mail,
+    IOptions<BuildingOptions> building,
+    IOptions<PetitionOptions> petitions,
+    TimeProvider time)
 {
+    private readonly Queue<DateTimeOffset> _sent = new();
+    private readonly object _gate = new();
+
     /// <summary>Whether a mail can leave: a server and a public address for the links are set.</summary>
     public bool IsAvailable => mail.Value.IsConfigured && mail.Value.PublicBaseUrl is not null;
+
+    /// <summary>
+    /// Takes one mail out of the hour's budget (<see cref="PetitionOptions.MailsPerHour"/>), whoever it is for: the sender's address
+    /// is also the one of the mails to the landlord, and its reputation must not depend on strangers. A mail is counted when it is
+    /// planned, sent or not, so that a flood of failures does not escape the cap. The budget lives in memory: a restart gives it back.
+    /// </summary>
+    /// <returns><c>false</c> when this hour's mails are all used.</returns>
+    public bool TryReserve()
+    {
+        var now = time.GetUtcNow();
+        lock (_gate)
+        {
+            while (_sent.Count > 0 && _sent.Peek() <= now - TimeSpan.FromHours(1))
+            {
+                _sent.Dequeue();
+            }
+
+            if (_sent.Count >= petitions.Value.MailsPerHour)
+            {
+                return false;
+            }
+
+            _sent.Enqueue(now);
+            return true;
+        }
+    }
 
     /// <summary>Sends the link that confirms a signature.</summary>
     /// <param name="petition">The petition.</param>
