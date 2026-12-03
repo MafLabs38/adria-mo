@@ -1,5 +1,6 @@
 using AdriaMo.Core.Constats;
 using AdriaMo.Core.Mails;
+using AdriaMo.Core.Petitions;
 using AdriaMo.Core.Photos;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,12 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
     /// <summary>The attempts to send a mail.</summary>
     public DbSet<MailLog> MailLogs => Set<MailLog>();
 
+    /// <summary>The petitions.</summary>
+    public DbSet<Petition> Petitions => Set<Petition>();
+
+    /// <summary>The signatures of the petitions.</summary>
+    public DbSet<PetitionSignature> PetitionSignatures => Set<PetitionSignature>();
+
     /// <summary>The longest list of addresses stored: twenty addresses of up to 254 characters and their separators.</summary>
     private const int AddressesMaxLength = 5200;
 
@@ -44,6 +51,8 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
         configurationBuilder.Properties<ConstatStatus>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<MailFrequency>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<MailKind>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<PetitionStatus>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<SignatureSource>().HaveConversion<string>().HaveMaxLength(32);
     }
 
     /// <inheritdoc />
@@ -100,6 +109,29 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
             log.Property(l => l.Subject).HasMaxLength(MailRoutineRules.SubjectMaxLength * 2);
             log.Property(l => l.ConstatIds).HasMaxLength(2000);
             log.HasIndex(l => l.At);
+        });
+
+        builder.Entity<Petition>(petition =>
+        {
+            petition.Property(p => p.Title).HasMaxLength(PetitionRules.TitleMaxLength);
+            petition.Property(p => p.Text).HasMaxLength(PetitionRules.TextMaxLength);
+            petition.Property(p => p.Fingerprint).HasMaxLength(64);
+            petition.HasMany(p => p.Signatures).WithOne().HasForeignKey(s => s.PetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PetitionSignature>(signature =>
+        {
+            signature.Property(s => s.FirstName).HasMaxLength(PetitionRules.NameMaxLength);
+            signature.Property(s => s.LastName).HasMaxLength(PetitionRules.NameMaxLength);
+            signature.Property(s => s.Email).HasMaxLength(PetitionRules.EmailMaxLength);
+            signature.Property(s => s.Place).HasMaxLength(PetitionRules.PlaceMaxLength);
+            signature.Property(s => s.ConfirmTokenHash).HasMaxLength(64);
+            signature.Property(s => s.WithdrawTokenHash).HasMaxLength(64);
+            signature.Ignore(s => s.Reference);
+            // One signature per address and per petition (a paper one has no address).
+            signature.HasIndex(s => new { s.PetitionId, s.Email }).IsUnique().HasFilter("\"Email\" IS NOT NULL");
+            signature.HasIndex(s => s.ConfirmTokenHash);
+            signature.HasIndex(s => s.WithdrawTokenHash);
         });
 
         builder.Entity<PairedDevice>(device =>

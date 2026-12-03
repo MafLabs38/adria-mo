@@ -8,7 +8,33 @@ namespace AdriaMo.Core.Publishing;
 /// <param name="PublishedAt">When it was published ("à jour au …").</param>
 /// <param name="TimeZone">The IANA time zone of the building, in which the page counts the days.</param>
 /// <param name="Constats">The public constats, the most recently changed first.</param>
-public sealed record PublicSnapshot(int Version, DateTimeOffset PublishedAt, string TimeZone, IReadOnlyList<PublicConstat> Constats);
+/// <param name="Petitions">The petitions that are open or over, the most recently opened first: their text and the number of
+/// signatures, never a name.</param>
+public sealed record PublicSnapshot(
+    int Version,
+    DateTimeOffset PublishedAt,
+    string TimeZone,
+    IReadOnlyList<PublicConstat> Constats,
+    IReadOnlyList<PublicPetition> Petitions);
+
+/// <summary>A petition as the public sees it: the text, how many people signed, and the fingerprint of the text they signed.</summary>
+/// <param name="Id">Its number.</param>
+/// <param name="Title">Its title.</param>
+/// <param name="Text">Its text, frozen when it opened.</param>
+/// <param name="Fingerprint">The fingerprint of the title and the text.</param>
+/// <param name="Status">"open" or "closed".</param>
+/// <param name="Signatures">How many signatures are confirmed.</param>
+/// <param name="OpenedAt">When it opened.</param>
+/// <param name="ClosedAt">When it closed, or <c>null</c>.</param>
+public sealed record PublicPetition(
+    int Id,
+    string Title,
+    string Text,
+    string Fingerprint,
+    string Status,
+    int Signatures,
+    DateTimeOffset OpenedAt,
+    DateTimeOffset? ClosedAt);
 
 /// <summary>A constat as the public sees it.</summary>
 /// <param name="Number">Its number.</param>

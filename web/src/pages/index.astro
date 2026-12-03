@@ -1,4 +1,5 @@
 ---
+import PetitionBanner from '../components/public/PetitionBanner';
 import PublicConstats from '../components/public/PublicConstats';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { withSlash } from '../lib/paths';
@@ -17,5 +18,6 @@ const data = dataUrl(base, import.meta.env.PUBLIC_ADRIAMO_DATA_URL);
   <p class="mt-1 mb-4 text-slate-700">
     Les défauts des parties communes, datés et photographiés, et depuis combien de temps ils durent.
   </p>
+  <PetitionBanner client:load data={data} petition={`${base}petition/`} />
   <PublicConstats client:load data={data} detail={`${base}constat/`} dashboard={`${base}tableau-de-bord/`} />
 </BaseLayout>

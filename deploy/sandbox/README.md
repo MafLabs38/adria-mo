@@ -33,6 +33,13 @@ sent to anyone. Its page, on
 `ADRIAMO_MAIL_PORT`, asks for the login of `mail-ui-auth`, and keeps the last 200 mails in memory (a restart empties it). Make
 the file with `openssl passwd -apr1`: `printf '%s:%s\n' "$USER_NAME" "$(openssl passwd -apr1 "$PASSWORD")" > mail-ui-auth`.
 
+## Petitions
+
+Signing a petition sends two mails (the link to confirm, then the receipt), so it needs the mail catcher above:
+start with `ADRIAMO_MAIL_HOST` set and the `mail` profile, and `ADRIAMO_PUBLIC_URL` as the address the links of the mails point
+to. Without them the page says that signing by mail is unavailable. The sandbox serves the site and `/api/` from one address,
+so `ADRIAMO__PETITIONS__PUBLICORIGIN` stays empty; set it only when the public site is served from another address.
+
 ## Trying it from a phone
 
 The camera, the share target, "Ajouter à l'écran d'accueil" and the sending of photos later need a secure context: HTTPS with

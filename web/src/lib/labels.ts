@@ -40,6 +40,12 @@ const MESSAGES: Record<string, string> = {
   AlreadyAdded: 'Cette photo est déjà dans le constat.',
   TooMany: 'Trop de photos à la fois (200 au plus).',
   ServerError: "Le serveur n'a pas pu enregistrer cette photo : réessayez plus tard.",
+  Invalid: 'Valeur incorrecte.',
+  PetitionClosed: 'Cette pétition est terminée.',
+  TextFrozen: "Le texte d'une pétition ouverte ne change plus.",
+  NotADraft: "Seule une pétition qui n'est pas ouverte peut être supprimée.",
+  WrongStatus: 'Cette pétition ne peut pas passer à cet état.',
+  NotOpen: "On ne peut ajouter une signature qu'à une pétition ouverte.",
 };
 
 /** The French message of an error code of the API; the code itself when it is unknown, so nothing is hidden. */

@@ -4,6 +4,7 @@ using AdriaMo.Api.Data;
 using AdriaMo.Api.Photos;
 using AdriaMo.Api.Settings;
 using AdriaMo.Core.Constats;
+using AdriaMo.Core.Petitions;
 using AdriaMo.Core.Publishing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -146,12 +147,18 @@ internal sealed partial class SnapshotPublisher(
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AdriaMoDbContext>();
         var constats = await db.Constats.AsNoTracking().Include(c => c.Pieces).ToListAsync(cancellationToken);
+        // Only the text and a count leave the back end: the names stay in the database.
+        var petitions = await db.Petitions.AsNoTracking()
+            .Where(p => p.Status != PetitionStatus.Draft)
+            .Select(p => new PetitionState(
+                p.Id, p.Title, p.Text, p.Fingerprint, p.Status, p.Signatures.Count(s => s.ConfirmedAt != null), p.OpenedAt, p.ClosedAt))
+            .ToListAsync(cancellationToken);
 
         var derived = Path.Join(settings.DataFolder, PhotoIntake.DerivedFolder);
         bool IsAvailable(PiecePhoto photo) =>
             File.Exists(Path.Join(derived, photo.PublishedFileName)) && File.Exists(Path.Join(derived, photo.ThumbnailFileName));
         var files = PublicSnapshotBuilder.PublishedFiles(constats, IsAvailable);
-        var snapshot = PublicSnapshotBuilder.Build(constats, time.GetUtcNow(), settings.TimeZone, IsAvailable);
+        var snapshot = PublicSnapshotBuilder.Build(constats, time.GetUtcNow(), settings.TimeZone, IsAvailable, petitions);
 
         // The order keeps every published snapshot whole: its photos first, then the snapshot, then the photos it no longer shows.
         var published = await target.ListPhotosAsync(cancellationToken);

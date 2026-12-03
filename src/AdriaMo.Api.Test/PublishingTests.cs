@@ -57,7 +57,7 @@ public sealed class PublishingTests(AdriaMoFactory factory) : IClassFixture<Adri
 
         Collect(JsonDocument.Parse(text).RootElement);
         names.Should().BeEquivalentTo(
-            ["version", "publishedAt", "timeZone", "constats", "number", "title", "categoryKey", "category", "location", "status",
+            ["version", "publishedAt", "timeZone", "constats", "petitions", "number", "title", "categoryKey", "category", "location", "status",
                 "firstObservedAt", "updatedAt", "pieces", "observedAt", "text", "photo", "src", "thumbnail", "width", "height"]);
         text.Should().NotContain("publie", "the user name of the author is not published");
         Directory.GetFiles(Path.Join(factory.PublishFolder, "photos")).Should().HaveCount(

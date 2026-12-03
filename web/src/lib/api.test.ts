@@ -47,6 +47,14 @@ describe('Api', () => {
     expect(fetcher.mock.calls[0]?.[1]?.body).toBeUndefined();
   });
 
+  it('reads nothing from a 202 that has no body either', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+
+    await expect(
+      new Api('/api/v1', fetcher).post('/public/petitions/1/sign', { firstName: 'Marie' }),
+    ).resolves.toBeUndefined();
+  });
+
   it('gets and puts', async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(() => Promise.resolve(json(200, [])));
     const api = new Api('/api/v1', fetcher);

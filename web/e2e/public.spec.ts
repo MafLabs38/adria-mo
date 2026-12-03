@@ -11,6 +11,7 @@ const snapshot = {
   version: 1,
   publishedAt: now.toISOString(),
   timeZone: 'Europe/Paris',
+  petitions: [],
   constats: [
     {
       number: 12,

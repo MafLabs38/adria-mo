@@ -4,6 +4,7 @@ using AdriaMo.Api.Constats;
 using AdriaMo.Api.Data;
 using AdriaMo.Api.Inbox;
 using AdriaMo.Api.Mails;
+using AdriaMo.Api.Petitions;
 using AdriaMo.Api.Photos;
 using AdriaMo.Api.Publishing;
 using AdriaMo.Api.Security;
@@ -48,6 +49,10 @@ builder.Services.AddSingleton<MailComposer>();
 builder.Services.AddSingleton<MailDispatcher>();
 builder.Services.AddSingleton<MailScheduler>();
 builder.Services.AddHostedService(services => services.GetRequiredService<MailScheduler>());
+builder.Services.AddSingleton<PetitionMailer>();
+builder.Services.AddSingleton<PetitionPuzzles>();
+builder.Services.AddScoped<PetitionSigning>();
+builder.Services.AddPetitionsAccess();
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -69,6 +74,7 @@ if (app.Services.GetRequiredService<IOptions<NetworkOptions>>().Value.BehindProx
     app.UseForwardedHeaders();
 }
 
+app.UseCors();
 app.UseMiddleware<AppHeaderMiddleware>();
 app.UseAuthentication();
 app.UseRateLimiter();
@@ -82,7 +88,8 @@ app.MapGroup("/api/v1")
     .MapDevices()
     .MapConstats()
     .MapInbox()
-    .MapMail();
+    .MapMail()
+    .MapPetitions();
 
 await app.RunAsync();
 

@@ -32,11 +32,25 @@ export interface PublicConstat {
   pieces: PublicPiece[];
 }
 
+/** A petition as the public sees it: its text, how many people signed, never a name (spec §14). */
+export interface PublicPetition {
+  id: number;
+  title: string;
+  text: string;
+  /** The fingerprint of the title and the text, the one in the receipt of every signer. */
+  fingerprint: string;
+  status: 'open' | 'closed';
+  signatures: number;
+  openedAt: string;
+  closedAt: string | null;
+}
+
 export interface Snapshot {
   version: number;
   publishedAt: string;
   timeZone: string;
   constats: PublicConstat[];
+  petitions: PublicPetition[];
 }
 
 /** The format this page reads; a newer one is refused rather than shown wrong. */
@@ -65,9 +79,27 @@ export function parseSnapshot(json: unknown): Snapshot {
   if (!isObject(json) || json['version'] !== SNAPSHOT_VERSION) {
     throw new TypeError('Unknown snapshot format.');
   }
-  const { publishedAt, timeZone, constats } = json;
-  if (typeof publishedAt !== 'string' || typeof timeZone !== 'string' || !Array.isArray(constats)) {
+  const { publishedAt, timeZone, constats, petitions } = json;
+  if (
+    typeof publishedAt !== 'string' ||
+    typeof timeZone !== 'string' ||
+    !Array.isArray(constats) ||
+    (petitions !== undefined && !Array.isArray(petitions))
+  ) {
     throw new TypeError('Incomplete snapshot.');
+  }
+  // A snapshot published before the petitions existed has no such list: it reads as "no petition".
+  for (const petition of petitions ?? []) {
+    if (
+      !isObject(petition) ||
+      typeof petition['id'] !== 'number' ||
+      typeof petition['title'] !== 'string' ||
+      typeof petition['text'] !== 'string' ||
+      typeof petition['signatures'] !== 'number' ||
+      (petition['status'] !== 'open' && petition['status'] !== 'closed')
+    ) {
+      throw new TypeError('Incomplete petition in the snapshot.');
+    }
   }
   for (const constat of constats) {
     if (
@@ -80,10 +112,15 @@ export function parseSnapshot(json: unknown): Snapshot {
       throw new TypeError('Incomplete constat in the snapshot.');
     }
   }
-  return json as unknown as Snapshot;
+  return { ...(json as unknown as Snapshot), petitions: (petitions ?? []) as PublicPetition[] };
 }
 
 /** The first photo of a constat, for its card. */
 export function coverPhoto(constat: PublicConstat): PublicPhoto | null {
   return constat.pieces.find((piece) => piece.photo !== null)?.photo ?? null;
+}
+
+/** The petition that is open, the most recent one, or `undefined`. */
+export function openPetition(snapshot: Snapshot): PublicPetition | undefined {
+  return snapshot.petitions.find((petition) => petition.status === 'open');
 }

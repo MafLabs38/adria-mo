@@ -127,3 +127,34 @@ internal sealed class MailOptions
     /// <summary>Whether mails can be sent.</summary>
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From);
 }
+
+/// <summary>The petitions (<c>ADRIAMO__PETITIONS__*</c>).</summary>
+internal sealed class PetitionOptions
+{
+    /// <summary>The section name.</summary>
+    public const string Section = "Petitions";
+
+    /// <summary>
+    /// The address of the public site when it is not served from the same address as the back end (the CDN of spec §10.3): the
+    /// only other origin allowed to sign. Empty when they share an address, which is the case of the sandbox.
+    /// </summary>
+    public string? PublicOrigin { get; set; }
+
+    /// <summary><see cref="PublicOrigin"/>, or <c>null</c> when it is blank.</summary>
+    public string? PublicOriginOrNull => string.IsNullOrWhiteSpace(PublicOrigin) ? null : PublicOrigin.Trim();
+
+    /// <summary>Signatures asked per minute from one address.</summary>
+    [System.ComponentModel.DataAnnotations.Range(1, 1000)]
+    public int SignaturesPerMinute { get; set; } = 10;
+
+    /// <summary>
+    /// The most mails the petitions send in one hour, whoever asks: the sender's address is also the one of the mails to the
+    /// landlord, and its reputation must not depend on strangers. Past it, signing says to try later.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Range(1, 10000)]
+    public int MailsPerHour { get; set; } = 200;
+
+    /// <summary>How many days a signature waits for its confirmation before it is forgotten.</summary>
+    [System.ComponentModel.DataAnnotations.Range(1, 60)]
+    public int PendingDays { get; set; } = 7;
+}
