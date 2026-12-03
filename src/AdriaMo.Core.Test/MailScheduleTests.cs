@@ -108,4 +108,33 @@ public sealed class MailScheduleTests
         bad.IsDue(ThursdayNoon, null).Should().BeFalse();
         new MailSchedule(MailFrequency.Weekly, (DayOfWeek)9, 1, Nine).Check().Should().ContainKey("weekday");
     }
+
+    [Fact]
+    public void The_next_send_is_today_when_its_time_has_not_come_and_the_next_occurrence_otherwise()
+    {
+        Working().NextSend(new DateTime(2026, 12, 3, 8, 0, 0)).Should().Be(new DateTime(2026, 12, 3, 9, 0, 0));
+        Working().NextSend(new DateTime(2026, 12, 3, 9, 0, 0)).Should().Be(new DateTime(2026, 12, 4, 9, 0, 0));
+        Working().NextSend(new DateTime(2026, 12, 4, 10, 0, 0)).Should().Be(new DateTime(2026, 12, 7, 9, 0, 0));
+        Monthly(1).NextSend(new DateTime(2026, 12, 3, 8, 0, 0)).Should().Be(new DateTime(2027, 1, 1, 9, 0, 0));
+        new MailSchedule((MailFrequency)9, DayOfWeek.Monday, 1, Nine).NextSend(ThursdayNoon).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("working-days", MailFrequency.WorkingDays)]
+    [InlineData("weekly", MailFrequency.Weekly)]
+    [InlineData("monthly", MailFrequency.Monthly)]
+    public void A_frequency_has_a_kebab_case_key_that_reads_back(string key, MailFrequency frequency)
+    {
+        MailFrequencyKey.Of(frequency).Should().Be(key);
+        MailFrequencyKey.TryParse(key, out var parsed).Should().BeTrue();
+        parsed.Should().Be(frequency);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("1")]
+    [InlineData("Weekly")]
+    [InlineData("daily")]
+    public void A_number_or_another_name_is_not_a_frequency(string? key) => MailFrequencyKey.TryParse(key, out _).Should().BeFalse();
 }

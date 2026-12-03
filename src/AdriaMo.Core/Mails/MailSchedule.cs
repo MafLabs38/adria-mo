@@ -82,9 +82,53 @@ public sealed record MailSchedule(MailFrequency Frequency, DayOfWeek Weekday, in
         return null;
     }
 
+    /// <summary>The next send, after now.</summary>
+    /// <param name="localNow">The local date and time now.</param>
+    /// <returns>The local date and time of the send, or <c>null</c> when the schedule never sends.</returns>
+    public DateTime? NextSend(DateTime localNow)
+    {
+        var today = DateOnly.FromDateTime(localNow);
+        for (var ahead = 0; ahead <= LongestGap; ahead++)
+        {
+            var at = today.AddDays(ahead).ToDateTime(SendTime);
+            if (at > localNow && Occurs(DateOnly.FromDateTime(at)))
+            {
+                return at;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Whether a send is due: a send whose time has come that has not been made.</summary>
     /// <param name="localNow">The local date and time now.</param>
     /// <param name="lastSlot">The day of the latest send made or skipped, or <c>null</c> when none was.</param>
     /// <returns>Whether it is.</returns>
     public bool IsDue(DateTime localNow, DateOnly? lastSlot) => LatestSlot(localNow) is { } slot && (lastSlot is null || slot > lastSlot);
+}
+
+/// <summary>The key of a frequency, as the API writes it: "working-days", "weekly", "monthly".</summary>
+public static class MailFrequencyKey
+{
+    /// <summary>The key of a frequency.</summary>
+    /// <param name="frequency">The frequency.</param>
+    /// <returns>Its key, in kebab case.</returns>
+    public static string Of(MailFrequency frequency) => System.Text.Json.JsonNamingPolicy.KebabCaseLower.ConvertName(frequency.ToString());
+
+    /// <summary>Reads a key.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="frequency">The frequency, when the key is known.</param>
+    /// <returns>Whether the key is one of the three: a number or another name is not.</returns>
+    public static bool TryParse(string? key, out MailFrequency frequency)
+    {
+        var match = Enum.GetValues<MailFrequency>().Where(c => string.Equals(Of(c), key, StringComparison.Ordinal)).Cast<MailFrequency?>().FirstOrDefault();
+        if (match is { } found)
+        {
+            frequency = found;
+            return true;
+        }
+
+        frequency = default;
+        return false;
+    }
 }

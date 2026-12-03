@@ -1,4 +1,5 @@
 using AdriaMo.Core.Constats;
+using AdriaMo.Core.Mails;
 using AdriaMo.Core.Photos;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -23,12 +24,26 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
     /// <summary>The paired phones.</summary>
     public DbSet<PairedDevice> Devices => Set<PairedDevice>();
 
+    /// <summary>The planned mails.</summary>
+    public DbSet<MailRoutine> MailRoutines => Set<MailRoutine>();
+
+    /// <summary>The attempts to send a mail.</summary>
+    public DbSet<MailLog> MailLogs => Set<MailLog>();
+
+    /// <summary>The longest list of addresses stored: twenty addresses of up to 254 characters and their separators.</summary>
+    private const int AddressesMaxLength = 5200;
+
+    /// <summary>The longest name of an error stored.</summary>
+    private const int MailErrorMaxLength = 80;
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // SQLite has no date type: an instant is stored as a number that keeps its order (UTC ticks and the offset).
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
         configurationBuilder.Properties<ConstatStatus>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<MailFrequency>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<MailKind>().HaveConversion<string>().HaveMaxLength(32);
     }
 
     /// <inheritdoc />
@@ -64,6 +79,27 @@ internal sealed class AdriaMoDbContext(DbContextOptions<AdriaMoDbContext> option
             // One photo waits once: the phone may send it again when an answer is lost on the way.
             inbox.OwnsOne(p => p.Photo, photo => ConfigurePhoto(photo, unique: true));
             inbox.Navigation(p => p.Photo).IsRequired();
+        });
+
+        builder.Entity<MailRoutine>(routine =>
+        {
+            routine.Property(r => r.Name).HasMaxLength(MailRoutineRules.NameMaxLength);
+            routine.Property(r => r.To).HasMaxLength(AddressesMaxLength);
+            routine.Property(r => r.Cc).HasMaxLength(AddressesMaxLength);
+            routine.Property(r => r.Bcc).HasMaxLength(AddressesMaxLength);
+            routine.Property(r => r.Subject).HasMaxLength(MailRoutineRules.SubjectMaxLength);
+            routine.Property(r => r.Body).HasMaxLength(MailRoutineRules.BodyMaxLength);
+            routine.Property(r => r.LastError).HasMaxLength(MailErrorMaxLength);
+            routine.Ignore(r => r.Schedule);
+        });
+
+        builder.Entity<MailLog>(log =>
+        {
+            log.Property(l => l.RoutineName).HasMaxLength(MailRoutineRules.NameMaxLength);
+            log.Property(l => l.Error).HasMaxLength(MailErrorMaxLength);
+            log.Property(l => l.Subject).HasMaxLength(MailRoutineRules.SubjectMaxLength * 2);
+            log.Property(l => l.ConstatIds).HasMaxLength(2000);
+            log.HasIndex(l => l.At);
         });
 
         builder.Entity<PairedDevice>(device =>

@@ -45,6 +45,12 @@ public static partial class MailText
         return PlaceholderPattern().Replace(template, match => values.TryGetValue(match.Groups[1].Value, out var value) ? value : match.Value);
     }
 
+    /// <summary>A subject on one line: a title with a line break must not become a header of the message.</summary>
+    /// <param name="text">The rendered subject.</param>
+    /// <returns>The words of the text, separated by one space.</returns>
+    public static string SingleLine(string? text) =>
+        string.Join(' ', (text ?? "").Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
     /// <summary>A date in French: "jeudi 3 décembre 2026".</summary>
     /// <param name="date">The date.</param>
     /// <returns>The text.</returns>

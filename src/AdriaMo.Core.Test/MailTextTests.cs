@@ -74,4 +74,11 @@ public sealed class MailTextTests
     [Fact]
     public void A_name_with_an_address_in_angle_brackets_is_not_accepted_as_a_bare_address() =>
         MailText.ParseAddresses("Eric <eric@exemple.test>").Invalid.Should().NotBeEmpty();
+
+    [Fact]
+    public void A_subject_is_one_line_whatever_a_title_holds()
+    {
+        MailText.SingleLine("Constats\r\nBcc: x@exemple.test\n du jour ").Should().Be("Constats Bcc: x@exemple.test du jour");
+        MailText.SingleLine(null).Should().BeEmpty();
+    }
 }

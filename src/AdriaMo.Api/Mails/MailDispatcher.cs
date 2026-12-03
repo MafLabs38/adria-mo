@@ -1,0 +1,157 @@
+using System.Globalization;
+using AdriaMo.Api.Data;
+using AdriaMo.Api.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace AdriaMo.Api.Mails;
+
+/// <summary>How a send ended.</summary>
+internal enum SendOutcome
+{
+    /// <summary>The mail left.</summary>
+    Sent,
+
+    /// <summary>The routine does not exist (any more).</summary>
+    NotFound,
+
+    /// <summary>Mails are not set up on this server.</summary>
+    NotConfigured,
+
+    /// <summary>The server refused or could not be reached; the attempt is in the history.</summary>
+    Failed,
+
+    /// <summary>A scheduled send that was not due after all (already made, paused, or waiting for a retry).</summary>
+    NotDue,
+}
+
+/// <summary>
+/// Sends the mail of a routine and keeps its history (spec §9). One send at a time, so a scheduled send and a "send now" never
+/// leave the same photos twice.
+/// </summary>
+/// <param name="services">The root services.</param>
+/// <param name="composer">The writer of the mails.</param>
+/// <param name="transport">The way out.</param>
+/// <param name="mail">The mail settings.</param>
+/// <param name="building">The building settings.</param>
+/// <param name="time">The clock.</param>
+/// <param name="logger">The logger.</param>
+internal sealed partial class MailDispatcher(
+    IServiceProvider services,
+    MailComposer composer,
+    IMailTransport transport,
+    IOptions<MailOptions> mail,
+    IOptions<BuildingOptions> building,
+    TimeProvider time,
+    ILogger<MailDispatcher> logger) : IDisposable
+{
+    /// <summary>How long a scheduled send waits after a failure before trying again: a day is not lost for a network hiccup, and the server is not hammered.</summary>
+    public static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(10);
+
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+
+    /// <summary>Whether mails can be sent on this server.</summary>
+    public bool IsConfigured => mail.Value.IsConfigured;
+
+    /// <summary>Sends the mail of a routine.</summary>
+    /// <param name="routineId">The routine.</param>
+    /// <param name="kind">Whether the schedule or an administrator asks; a scheduled send is made only if it is due.</param>
+    /// <param name="cancellationToken">The cancellation.</param>
+    /// <returns>How it ended.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Whatever goes wrong with the server or a file is recorded in the history and retried; it must never stop the back end.")]
+    public async Task<SendOutcome> SendAsync(int routineId, MailKind kind, CancellationToken cancellationToken)
+    {
+        if (!IsConfigured)
+        {
+            return SendOutcome.NotConfigured;
+        }
+
+        await _oneAtATime.WaitAsync(cancellationToken);
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AdriaMoDbContext>();
+            var routine = await db.MailRoutines.FirstOrDefaultAsync(r => r.Id == routineId, cancellationToken);
+            if (routine is null)
+            {
+                return SendOutcome.NotFound;
+            }
+
+            var now = time.GetUtcNow();
+            var localNow = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(building.Value.TimeZone)).DateTime;
+            if (kind == MailKind.Scheduled && !IsDue(routine, now, localNow))
+            {
+                return SendOutcome.NotDue;
+            }
+
+            MailDraft? draft = null;
+            string? error = null;
+            try
+            {
+                draft = await composer.ComposeAsync(db, routine, cancellationToken);
+                await transport.SendAsync(draft.Mail, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                error = exception.GetType().Name;
+                LogFailed(logger, exception, routine.Id);
+            }
+
+            Record(db, routine, kind, now, localNow, draft, error);
+            await db.SaveChangesAsync(cancellationToken);
+            return error is null ? SendOutcome.Sent : SendOutcome.Failed;
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _oneAtATime.Dispose();
+
+    private static bool IsDue(MailRoutine routine, DateTimeOffset now, DateTime localNow)
+    {
+        if (!routine.Enabled || !routine.Schedule.IsDue(localNow, routine.LastSlot))
+        {
+            return false;
+        }
+
+        return routine.LastError is null || routine.LastAttemptAt is not { } attempt || now - attempt >= RetryDelay;
+    }
+
+    private static void Record(AdriaMoDbContext db, MailRoutine routine, MailKind kind, DateTimeOffset now, DateTime localNow, MailDraft? draft, string? error)
+    {
+        routine.LastAttemptAt = now;
+        routine.LastError = error;
+        if (error is null)
+        {
+            routine.LastSentAt = now;
+            if (kind == MailKind.Scheduled)
+            {
+                routine.LastSlot = routine.Schedule.LatestSlot(localNow);
+            }
+        }
+
+        var sent = draft?.Mail;
+        db.MailLogs.Add(new MailLog
+        {
+            RoutineId = routine.Id,
+            RoutineName = routine.Name,
+            At = now,
+            Kind = kind,
+            Succeeded = error is null,
+            Error = error,
+            Subject = sent?.Subject ?? "",
+            Recipients = sent is null ? 0 : sent.To.Count + sent.Cc.Count + sent.Bcc.Count,
+            Photos = sent?.Attachments.Count ?? 0,
+            ConstatIds = string.Join(',', draft?.ConstatIds.Select(id => id.ToString(CultureInfo.InvariantCulture)) ?? []),
+        });
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The mail of routine {RoutineId} could not be sent; it is tried again later.")]
+    private static partial void LogFailed(ILogger logger, Exception exception, int routineId);
+}

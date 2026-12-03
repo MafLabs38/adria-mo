@@ -74,3 +74,53 @@ internal sealed class NetworkOptions
     /// </summary>
     public bool BehindProxy { get; set; }
 }
+
+/// <summary>The mails to the landlord (<c>ADRIAMO__MAIL__*</c>, spec §9). Nothing is sent until a host and a sender are set.</summary>
+internal sealed class MailOptions
+{
+    /// <summary>The section name.</summary>
+    public const string Section = "Mail";
+
+    /// <summary>The value of <see cref="Security"/> for a mail catcher in a sandbox: no encryption.</summary>
+    public const string NoSecurity = "None";
+
+    /// <summary>The value of <see cref="Security"/> for a real server: TLS from the start on port 465, STARTTLS otherwise.</summary>
+    public const string StartTls = "StartTls";
+
+    /// <summary>The SMTP server, or <c>null</c> when mails are not set up.</summary>
+    public string? Host { get; set; }
+
+    /// <summary>The port of the SMTP server (587 STARTTLS, 465 TLS).</summary>
+    [Range(1, 65535)]
+    public int Port { get; set; } = 587;
+
+    /// <summary><see cref="StartTls"/> (the default) or <see cref="NoSecurity"/>, for a sandbox only.</summary>
+    [RegularExpression("^(StartTls|None)$")]
+    public string Security { get; set; } = StartTls;
+
+    /// <summary>The login on the SMTP server, or <c>null</c> for a server that takes none.</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>The file holding the password of that login (a mounted secret, read at each send).</summary>
+    public string? PasswordFile { get; set; }
+
+    /// <summary>The address mails are sent from: the administrator's own, as the mails go out in their name.</summary>
+    public string? From { get; set; }
+
+    /// <summary>The name shown next to that address, or <c>null</c>.</summary>
+    public string? FromName { get; set; }
+
+    /// <summary>The address of the public page (no trailing slash): the links to the constats in the mails. <c>null</c> for no link.</summary>
+    public string? PublicUrl { get; set; }
+
+    /// <summary>The most photos one mail carries.</summary>
+    [Range(0, 50)]
+    public int MaxPhotos { get; set; } = 10;
+
+    /// <summary>The most megabytes of photos one mail carries (mail servers refuse about 25).</summary>
+    [Range(1, 25)]
+    public int MaxPhotoMegabytes { get; set; } = 15;
+
+    /// <summary>Whether mails can be sent.</summary>
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From);
+}
