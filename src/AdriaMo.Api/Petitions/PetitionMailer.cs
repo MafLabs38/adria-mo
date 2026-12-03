@@ -120,9 +120,9 @@ internal sealed class PetitionMailer(
             Enregistrée le {LocalTime(signature.ConfirmedAt)}
             Votre référence : {signature.Reference}
 
-            Gardez ce mail : c’est votre preuve. L’empreinte du texte que vous avez signé est :
+            Gardez ce mail : c’est votre preuve. Le code de contrôle du texte que vous avez signé est :
             {petition.Fingerprint}
-            Elle change si un seul mot du texte change.
+            Il change si un seul mot du texte change.
 
             Si vous voulez retirer votre signature, ouvrez ce lien, puis appuyez sur le bouton :
             {Link(petition, "retirer", withdrawToken)}

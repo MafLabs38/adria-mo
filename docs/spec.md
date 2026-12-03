@@ -503,7 +503,7 @@ ni de signature dessinée, jugés trop compliqués. Réalisée avant les vertica
 7. **Intégration dans Adria Résidents** : paquet `adria-ui` partagé, onglet « Constats » servi sous
    `/constats`, composant « Derniers constats » sur l'accueil d'Adria.
 8. **Pétitions** (réalisée avant les verticales 2 et 3, voir § 12) : signature sur la page publique
-   confirmée par mail, reçu avec empreinte, retrait, signatures papier, liste à remettre.
+   confirmée par mail, reçu avec code de contrôle, retrait, signatures papier, liste à remettre.
 
 ---
 
@@ -522,8 +522,8 @@ pas changé) et **très simple** : le public visé est peu à l'aise avec le num
    la signature compte alors. Ouvrir le lien ne confirme rien (un logiciel de messagerie qui ouvre les
    liens ne doit signer pour personne) ; le secret du lien est dans la partie `#` de l'adresse, qui ne
    va jamais dans un journal de serveur.
-3. Il reçoit un **reçu** : sa référence (`P4-0008`), la date et l'heure, **l'empreinte du texte signé**
-   (SHA-256), et un lien pour **retirer** sa signature. Le retrait **efface** son nom et son adresse.
+3. Il reçoit un **reçu** : sa référence (`P4-0008`), la date et l'heure, **le code de contrôle du texte
+   signé** (son empreinte SHA-256), et un lien pour **retirer** sa signature. Le retrait **efface** son nom et son adresse.
 
 Les phrases sont courtes, les caractères grands, un seul bouton par écran, chaque erreur dite sous le
 champ en français simple. La page ne contient aucune règle de validation : c'est le back-end qui juge et
@@ -533,12 +533,12 @@ dont les codes sont traduits.
 
 - Le texte est **figé à l'ouverture**, avec son empreinte (titre et texte, fins de ligne et espaces de
   bord ignorés) : si un seul mot change, l'empreinte change. Elle est sur la page, dans chaque reçu et
-  dans la liste remise.
+  dans la liste remise, sous le nom de **« code de contrôle »** (le mot « SHA-256 » n'y paraît ni à l'écran ni dans le mail).
 - Chaque signature a une **référence**, une **date de confirmation** et l'**adresse confirmée** (une
   seule signature par adresse et par pétition).
 - La **liste à remettre** (imprimée ou enregistrée en PDF par le navigateur) porte le texte, chaque
   signature qui compte (référence, nom, logement, date, origine « mail confirmé » ou « papier »),
-  l'empreinte du texte et **l'empreinte de la liste** : retirer, ajouter ou modifier un nom après
+  le code de contrôle du texte et **le code de contrôle de la liste** : retirer, ajouter ou modifier un nom après
   l'impression la change.
 - **Ce n'est pas une signature électronique qualifiée** (règlement eIDAS), qui demande un prestataire
   agréé, payant et lourd pour les signataires. C'est une signature simple, confirmée par une adresse
@@ -556,7 +556,7 @@ marquées **« sur papier »** partout, et il garde les feuilles scannées comme
 - Une pétition est **en préparation** (privée, le texte peut changer), puis **ouverte** (publique, le texte
   ne change plus), puis **terminée** (publique, plus de signature). Pas de retour en arrière ; seule une
   pétition en préparation se supprime.
-- Le public ne voit que **le texte, le nombre de signatures et l'empreinte** : jamais un nom, une adresse
+- Le public ne voit que **le texte, le nombre de signatures et le code de contrôle** : jamais un nom, une adresse
   ou un logement (la photographie publiée n'a aucun champ pour cela).
 - Une **signature non confirmée** est oubliée **7 jours après le dernier lien envoyé**
   (`ADRIAMO__PETITIONS__PENDINGDAYS`) : un nom et une adresse ne sont pas gardés pour rien. Il n'y a pas de

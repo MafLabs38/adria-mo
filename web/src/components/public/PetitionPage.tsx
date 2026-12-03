@@ -384,8 +384,8 @@ export default function PetitionPage({ data, api, list }: Readonly<Props>) {
       <details className="text-base text-slate-700">
         <summary className="cursor-pointer font-semibold">Comment savoir que le texte n’a pas changé ?</summary>
         <p className="mt-2">
-          Chaque signataire reçoit par mail l’empreinte du texte qu’il a signé. Elle est la même que celle-ci. Si un
-          seul mot change, l’empreinte change.
+          Chaque signataire reçoit par mail le code de contrôle du texte qu’il a signé. C’est le même que celui-ci. Si
+          un seul mot change, le code change.
         </p>
         <p className="mt-2 font-mono break-all">{petition.fingerprint}</p>
       </details>

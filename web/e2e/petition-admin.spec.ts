@@ -46,7 +46,7 @@ test('@stack a petition is written, opened, given a paper signature and listed f
   await item.getByRole('button', { name: 'Liste à remettre' }).click();
   await expect(page.getByRole('heading', { name: '1 signature' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'DIALLO Fatou' })).toBeVisible();
-  await expect(page.getByText(/Empreinte de cette liste \(SHA-256\) : [0-9a-f]{64}/)).toBeVisible();
+  await expect(page.getByText(/Code de contrôle de cette liste : [0-9a-f]{64}/)).toBeVisible();
   await page.getByRole('button', { name: 'Retour' }).click();
 
   await item.getByRole('button', { name: 'Voir les signatures' }).click();
