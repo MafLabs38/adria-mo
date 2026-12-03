@@ -22,12 +22,12 @@ const STEP = 6;
 export default function PuzzleCaptcha({ api, onTicket, active }: Readonly<Props>) {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [position, setShown] = useState(0);
+  const [position, setPosition] = useState(0);
   // The latest place of the piece, read when the finger lifts (a render may not have happened yet).
   const latest = useRef(0);
-  const setPosition = (next: number) => {
+  const place = (next: number) => {
     latest.current = next;
-    setShown(next);
+    setPosition(next);
   };
   const track = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLDivElement>(null);
@@ -58,7 +58,7 @@ export default function PuzzleCaptcha({ api, onTicket, active }: Readonly<Props>
   function replace() {
     gesture.current = { startedAt: 0, moves: 0, from: 0, origin: 0 };
     setPhase('loading');
-    setPosition(0);
+    place(0);
     onTicket(null);
     fetchPuzzle(api).then(
       (next) => {
@@ -102,9 +102,7 @@ export default function PuzzleCaptcha({ api, onTicket, active }: Readonly<Props>
       return;
     }
     gesture.current.moves += 1;
-    setPosition(
-      clampPosition(gesture.current.origin + (event.clientX - gesture.current.from) * piecePerPixel(), puzzle),
-    );
+    place(clampPosition(gesture.current.origin + (event.clientX - gesture.current.from) * piecePerPixel(), puzzle));
   }
 
   function end(event: React.PointerEvent<HTMLDivElement>) {
@@ -125,7 +123,7 @@ export default function PuzzleCaptcha({ api, onTicket, active }: Readonly<Props>
         gesture.current.startedAt = performance.now();
       }
       gesture.current.moves += 1;
-      setPosition(clampPosition(latest.current + (event.key === 'ArrowRight' ? STEP : -STEP), puzzle));
+      place(clampPosition(latest.current + (event.key === 'ArrowRight' ? STEP : -STEP), puzzle));
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       void release(latest.current);
@@ -198,9 +196,9 @@ export default function PuzzleCaptcha({ api, onTicket, active }: Readonly<Props>
         </div>
       </div>
       {phase === 'wrong' ? (
-        <p role="status" className="text-lg font-semibold text-red-800">
+        <output className="block text-lg font-semibold text-red-800">
           Ce n’est pas tout à fait ça. Voici un autre puzzle : essayez encore.
-        </p>
+        </output>
       ) : null}
     </div>
   );
