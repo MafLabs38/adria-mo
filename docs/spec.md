@@ -652,6 +652,7 @@ publié, et la page publique n'en sait rien (§ 10.2).
   la page le dit et rien ne part. Le contrôle se fait chaque minute. **Un mail qui n'a pas pu partir n'est pas
   renvoyé** pour la même série de messages (une adresse refusée ne doit pas devenir mille quatre cents essais
   par jour) : la page « Messagerie » dit que le dernier rappel n'est pas parti, et un échec n'arrête pas les
-  rappels des autres.
+  rappels des autres. Enregistrer **une autre adresse** efface l'échec affiché et donne aux messages en
+  attente un nouvel essai ; enregistrer les mêmes réglages ne change rien.
 - **Plus tard**, en PRs séparées : un espace de visio avec partage d'écran dans le navigateur (WebRTC, le
   serveur ne portant que la signalisation), puis, si besoin, un fil par sujet ou par constat.
