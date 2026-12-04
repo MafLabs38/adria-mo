@@ -19,7 +19,7 @@ RUN dotnet publish src/AdriaMo.Api/AdriaMo.Api.csproj -c Release --no-restore -o
 
 # Chiseled image: no shell, no package manager, non-root user by default. The "extra" variant carries the time zone data:
 # the building's time zone dates the photos and counts the days (Building:TimeZone).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:c8dd08a50d8ffd19bd8da72edee05a7ac15b486a5b1869cf46fdb370bf1fbc76
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6
 WORKDIR /app
 COPY --from=build /app ./
 # The data and publish folders (ADRIAMO__STORAGE__DATAFOLDER, ADRIAMO__STORAGE__PUBLISHFOLDER) are mounted by the deployment,
