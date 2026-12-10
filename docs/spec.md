@@ -469,7 +469,10 @@ coûts s'y brancheront ensuite. Les destinataires chez le bailleur se saisissent
 
 Décidé le 2026-12-03 (messagerie, § 15) : une **messagerie réservée aux administrateurs**, d'abord un fil
 commun très simple, avec un rappel par mail facultatif quand des messages restent sans lecture ; pas de message
-venu des voisins, pas de Jitsi ; la visio avec partage d'écran sera intégrée plus tard, dans le navigateur.
+venu des voisins, pas de Jitsi ; la visio avec partage d'écran est au § 16, dans le navigateur.
+
+Décidé le 2026-12-03 (visio, § 16) : la visio est **dans l'application**, en WebRTC entre navigateurs, sans Jitsi ni
+service tiers ; le back-end ne porte que les petits messages de mise en relation, jamais l'image ni le son.
 
 Encore ouvert :
 
@@ -510,7 +513,9 @@ ni de signature dessinée, jugés trop compliqués. Réalisée avant les vertica
 8. **Pétitions** (réalisée avant les verticales 2 et 3, voir § 12) : signature sur la page publique
    confirmée par mail, reçu avec code de contrôle, retrait, signatures papier, liste à remettre.
 9. **Messagerie entre administrateurs** (prototype, § 15) : un fil commun, les messages non lus, un rappel par
-   mail. La visio avec partage d'écran viendra dans une PR à part.
+   mail.
+10. **Visio entre administrateurs** (prototype, § 16) : une salle dans le navigateur, image, son et partage
+    d'écran, sans Jitsi.
 
 ---
 
@@ -654,5 +659,44 @@ publié, et la page publique n'en sait rien (§ 10.2).
   par jour) : la page « Messagerie » dit que le dernier rappel n'est pas parti, et un échec n'arrête pas les
   rappels des autres. Enregistrer **une autre adresse** efface l'échec affiché et donne aux messages en
   attente un nouvel essai ; enregistrer les mêmes réglages ne change rien.
-- **Plus tard**, en PRs séparées : un espace de visio avec partage d'écran dans le navigateur (WebRTC, le
-  serveur ne portant que la signalisation), puis, si besoin, un fil par sujet ou par constat.
+- **Plus tard**, en PRs séparées : un fil par sujet ou par constat. La visio est au § 16.
+
+---
+
+## 16. Visio entre administrateurs
+
+Un **prototype** de salle de visio **réservée aux administrateurs**, dans le navigateur : l'image de la caméra,
+le son et le **partage d'écran**, pour se parler et se montrer un constat ou un courrier sans quitter Adria MO.
+**Pas de Jitsi ni de service tiers** : le produit reste un seul conteneur. Rien n'est enregistré, et rien de
+la visio n'est public (§ 10.2).
+
+- **Une salle, quatre personnes au plus.** Chaque participant est relié directement à chacun des autres
+  (WebRTC, de navigateur à navigateur) : chacun envoie sa vidéo à chaque autre, donc la salle reste petite.
+  Un onglet de plus compte pour une personne de plus. Une cinquième personne reçoit « La salle est pleine ».
+- **Ce que le back-end porte** : seulement la **mise en relation** (qui est dans la salle et les messages
+  « offre », « réponse » et « adresses réseau » que deux navigateurs s'échangent), gardée **en mémoire**
+  (un redémarrage vide la salle). Le navigateur demande des nouvelles chaque seconde (relecture, pas de
+  connexion permanente dans ce prototype) ; un navigateur silencieux depuis plus de 20 secondes sort de la
+  salle. Les messages sont limités (16 384 caractères, 200 en attente, les plus anciens sont jetés) et n'arrivent qu'à leur destinataire ;
+  personne ne peut agir pour le navigateur d'un autre compte. Le son et l'image ne passent jamais par le serveur
+  (sauf par un relais TURN, s'il y en a un).
+- **Dans la page « Visio »** : la liste des personnes dans la salle, « Rejoindre la salle », puis une
+  vignette par personne avec l'état de la liaison, « Couper le micro », « Couper la caméra », « Partager mon
+  écran » (absent sur les navigateurs qui ne savent pas le faire, comme beaucoup de téléphones) et « Quitter ».
+  Le partage remplace l'image de la caméra dans la liaison existante, sans rappeler. Sans caméra, le micro
+  seul est partagé ; sans micro ni caméra, on voit et on entend les autres sans qu'ils nous voient.
+- **Il faut une connexion sécurisée** (HTTPS, ou `localhost`) : le navigateur refuse sinon l'accès à la
+  caméra ; la page le dit.
+- **Réglages** : sans rien, deux navigateurs sur le même réseau se trouvent (le bac à sable). Par Internet
+  il faut un serveur **STUN** : `ADRIAMO__VISIO__STUNURLS` (adresses `stun:hôte:port` séparées par des virgules).
+  Quand un pare-feu bloque la liaison directe, un relais **TURN** (par exemple coturn, à installer à part) se
+  règle par `TURNURLS` (`turn:` ou `turns:`) et `TURNSECRETFILE` (le secret partagé du relais, lu dans un
+  **fichier monté**), qui vont ensemble. Le relais est réglé en `use-auth-secret` : l'application ne donne jamais
+  le secret au navigateur, elle lui remet un **identifiant éphémère** (valable huit heures, de la forme
+  `expiration:compte`, avec son mot de passe calculé par HMAC-SHA1 du secret). Un secret illisible ou vide laisse la
+  salle ouverte sans relais, et la page le dit. Le relais doit refuser les adresses privées et locales
+  (`denied-peer-ip` de coturn) : sans cela il ouvrirait un chemin vers le réseau de l'hébergeur. Aucun serveur
+  STUN public n'est choisi par défaut : cela dirait l'adresse des administrateurs à un tiers.
+- **Plus tard** : une connexion permanente (SSE) à la place de la relecture, la reprise d'une liaison coupée
+  sans quitter la salle, et, si la salle doit dépasser quatre personnes, un serveur de médias.
+

@@ -38,6 +38,7 @@ const MESSAGES: Record<string, string> = {
   TooManyPixels: 'Photo trop grande (40 millions de pixels au plus).',
   EmptyFile: 'Ce fichier est vide.',
   AlreadyAdded: 'Cette photo est déjà dans le constat.',
+  Full: 'La salle est pleine : quatre personnes au plus.',
   TooMany: 'Trop de photos à la fois (200 au plus).',
   ServerError: "Le serveur n'a pas pu enregistrer cette photo : réessayez plus tard.",
   Invalid: 'Valeur incorrecte.',
