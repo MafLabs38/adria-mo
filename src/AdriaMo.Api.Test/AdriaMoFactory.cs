@@ -42,7 +42,8 @@ public class AdriaMoFactory : WebApplicationFactory<Program>
 
     public HttpClient Client()
     {
-        var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        // Cookies kept by the back end's clock, not the real one: see ServerClockCookies.
+        var client = CreateDefaultClient(new Uri("https://localhost"), new ServerClockCookies());
         client.DefaultRequestHeaders.Add("X-Adria-Mo", "1");
         return client;
     }
