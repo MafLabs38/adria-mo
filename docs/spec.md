@@ -414,7 +414,6 @@ proposer des PR. On le traite comme un vrai projet, au niveau de Portarr.
   - front : ESLint (SonarJS, a11y), Prettier, TypeScript strict, `astro check`, tests Vitest ;
   - **tests de bout en bout** Playwright en écran mobile sur les parcours clés (constater, partager
     puis classer, publier) ;
-  - **tests de mutation** (Stryker.NET et Stryker JS, modèles `mutation-dotnet` / `mutation-node`) ;
   - SonarQube (quality gate), **CodeQL**, gitleaks ;
   - les **agents de revue** du dépôt commun `review-kit` (`ai-review.yml`, version épinglée, qui liste les agents) et `review-decisions`, comme sur les autres projets ; le modèle de menace du projet est `docs/THREAT-MODEL.md`.
 - **Ce qu'impose un dépôt public** :

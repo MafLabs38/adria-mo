@@ -57,7 +57,7 @@ E2E_BASE_URL=http://localhost:8490 E2E_SUPER_ADMIN=… E2E_SUPER_ADMIN_PASSWORD=
   yarn e2e --grep @stack                           # the whole flow on a sandbox; then stop its back end and run @offline
 ```
 
-The CI runs all of this, plus SonarQube, CodeQL, gitleaks, Trivy and the AI review agents; mutation testing (Stryker) runs weekly.
+The CI runs all of this, plus SonarQube, CodeQL, gitleaks, Trivy and the AI review agents.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

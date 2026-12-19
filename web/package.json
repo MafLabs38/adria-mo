@@ -15,8 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "e2e": "playwright test",
-    "stryker": "stryker"
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",
@@ -31,8 +30,6 @@
     "@astrojs/check": "^0.9.10",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.57.0",
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "22",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
