@@ -4,7 +4,6 @@ obj/
 TestResults/
 *.user
 .vs/
-StrykerOutput/
 
 # Coverage
 coverage/

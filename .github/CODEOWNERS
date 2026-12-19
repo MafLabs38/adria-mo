@@ -12,5 +12,3 @@
 /Directory.Build.props         @Maf38
 /web/eslint.config.js          @Maf38
 /web/vitest.config.ts          @Maf38
-/web/stryker.config.json       @Maf38
-/src/AdriaMo.Core.Test/stryker-config.json @Maf38

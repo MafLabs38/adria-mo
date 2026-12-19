@@ -17,7 +17,6 @@ export default defineConfig(
       'reports/**',
       'playwright-report/**',
       'test-results/**',
-      '.stryker-tmp/**',
     ],
   },
   js.configs.recommended,
